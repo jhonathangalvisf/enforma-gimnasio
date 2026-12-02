@@ -20,7 +20,7 @@ from gimnasio.servicios.clientes import (
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio, ErrorValidacion
 from gimnasio.servicios.pagos import CONCEPTOS, METODOS, numero_recibo
-from gimnasio.servicios.permisos import Permiso, UsuarioActual
+from gimnasio.servicios.permisos import Permiso, UsuarioActual, puede_reactivar
 from gimnasio.ui.clientes import COLOR_VIGENCIA, texto_vigencia
 from gimnasio.ui.comunes import boton, celda, etiqueta, mostrar_error, tabla
 from gimnasio.ui.dialogos import _DialogoBase
@@ -338,8 +338,8 @@ class DialogoFicha(QDialog):
         self.boton_renovar.clicked.connect(self.renovar)
         self.boton_abono.clicked.connect(self.registrar_abono)
         self.boton_renovar.setEnabled(self._actual.puede(Permiso.REGISTRAR_PAGOS) and f.activo)
-        if not f.activo:
-            self.boton_renovar.setToolTip("El cliente está inactivo.")
+        self.boton_renovar.setToolTip("Pide la clave de un administrador antes de renovar."
+                                      if f.activo else "El cliente está inactivo.")
         pestana = _tabla_con(
             ["Plan", "Inicio", "Fin", "Precio pactado", "Pagado", "Saldo", "Estado", "Observación"],
             [[m.plan, celda(fecha(m.fecha_inicio), orden=m.fecha_inicio),
@@ -455,7 +455,9 @@ class DialogoFicha(QDialog):
             self.boton_vigencia.clicked.connect(self.cambiar_vigencia)
             fila.addWidget(self.boton_vigencia)
         self.boton_estado = None
-        if self._actual.puede(Permiso.ACTIVAR_CLIENTES):
+        # Inactivar: solo el administrador. Activar (reactivar): libre, también Recepción.
+        if (self._actual.puede(Permiso.ACTIVAR_CLIENTES)
+                or (not f.activo and puede_reactivar(self._actual))):
             self.boton_estado = boton("Inactivar cliente…" if f.activo else "Activar cliente")
             self.boton_estado.clicked.connect(self.cambiar_estado)
             fila.addWidget(self.boton_estado)
@@ -509,16 +511,11 @@ class DialogoFicha(QDialog):
     def renovar(self) -> None:
         if not self.boton_renovar.isEnabled():
             return
-        from gimnasio.ui.pagos import DialogoMembresia
+        from gimnasio.ui.pagos import renovar_con_clave
 
-        try:
-            dialogo = DialogoMembresia(self._servicios, self._actual, self._cliente_id,
-                                       self.ficha.nombre_completo, padre=self)
-        except ErrorNegocio as e:
-            mostrar_error(self, e)
-            return
-        dialogo.abrir = self.abrir
-        if dialogo.exec():
+        # Siempre con la clave de un administrador, pedida antes de abrir la ventana.
+        if renovar_con_clave(self, self._servicios, self._actual, self._cliente_id,
+                             self.ficha.nombre_completo, abrir=self.abrir):
             self._recargar_en(PESTANA_MEMBRESIAS)
 
     def registrar_abono(self) -> None:

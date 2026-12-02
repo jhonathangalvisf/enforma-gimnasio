@@ -1,5 +1,26 @@
 # Progreso
 
+## Renovar siempre con clave de administrador, también desde la lista de Clientes ✅ (02/12/2026)
+
+### Qué pidió el dueño
+- En Recepción se puede ver la información del cliente libremente, pero **renovar** debe pedir la clave de un administrador; el botón sigue visible.
+- Poder renovar también desde la pestaña Clientes. Renovar con clave en todas las pestañas donde aparece: Recepción, Clientes y Asistencia.
+- Reactivar clientes, libre.
+
+### Cómo estaba
+- «Renovar ahora (F2)» abría la ventana sin pedir nada; la clave se pedía solo al guardar y solo al usuario de Recepción. Con un usuario administrador no se pedía nunca.
+
+### Qué se hizo
+- `ui/pagos.renovar_con_clave`: pide la clave (`pedir_clave_siempre`, autorización «pago», un uso) **antes** de abrir la ventana de renovar, a todos los roles. La misma clave sirve para el cobro; si se cancela la ventana, la clave se revoca.
+- La usan Recepción (botón y F2), la ficha (Renovar membresía / Pagar mensualidad) y la lista de Clientes.
+- Lista de Clientes: botón grande **Renovar membresía (Ctrl+R)** junto a «Ver ficha» y opción en el clic derecho, para el cliente seleccionado (no para inactivos).
+- Ajuste del dueño (02/12, mismo día): **reactivar un cliente es libre** (sin clave, también Recepción: F5, ficha, clic derecho en la lista, reinscripción). Lo que pide la clave es el cobro de la mensualidad que sigue. Inactivar sigue siendo solo del administrador. El servicio `clientes.activar` ya no exige la autorización «activacion».
+- La pestaña **Asistencia → Registrar ingreso** usa la misma tarjeta de Recepción, así que Renovar (F2) también pide la clave ahí (con prueba).
+- La inscripción no cambia (ya pedía su clave). Ayuda actualizada (Recepción, Clientes, Pagos).
+- Pruebas: `tests/test_renovar_con_clave.py`.
+- Versión **1.1.2** (la 1.1.1 la usa el cambio del plan mensual por defecto).
+
+
 ## Instalador: versión 1.1.0 visible y aviso de instalador viejo ✅ (02/12/2026)
 
 ### Qué pasó

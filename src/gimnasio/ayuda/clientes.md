@@ -60,9 +60,13 @@ El formulario muestra el **código que sigue** en el consecutivo (por ejemplo 00
 
 **Código a mano (solo administrador):** el administrador puede borrar el código sugerido y escribir otro, por ejemplo 5000 para un cliente antiguo que ya tenía ese número. El consecutivo **no salta**: el siguiente cliente nuevo seguirá con 001001, y cuando el consecutivo llegue a un código ya usado lo salta solo. El consecutivo también se puede ajustar en [Configuración](tema:configuracion) → Parámetros → Clientes.
 
-**Un cliente, un código.** El documento no puede repetirse. Si inscribe a alguien cuya cédula ya está registrada, el sistema le recuerda su nombre y su **código antiguo** y abre su ficha. Si estaba inactivo, el administrador puede **reactivarlo** ahí mismo y conserva su código. En Recepción, al pasar su código sale **CLIENTE INACTIVO** con el botón **Activar cliente (F5)**, que pide la clave de un administrador y lleva a cobrar la mensualidad.
+**Un cliente, un código.** El documento no puede repetirse. Si inscribe a alguien cuya cédula ya está registrada, el sistema le recuerda su nombre y su **código antiguo** y abre su ficha. Si estaba inactivo, se puede **reactivar** ahí mismo, sin clave, y conserva su código. En Recepción, al pasar su código sale **CLIENTE INACTIVO** con el botón **Activar cliente (F5)**: activa sin pedir clave y lleva a cobrar la mensualidad, que sí pide la clave de un administrador. Recepción también puede activar desde la ficha o con clic derecho en la lista; **inactivar** es solo del administrador.
 
 Tipos de documento: CC y TI (solo números, de 5 a 11 dígitos), CE, Pasaporte y PPT.
+
+## Renovar desde la lista
+
+Seleccione al cliente en la lista y pulse el botón grande **Renovar membresía** (o **Ctrl+R**, o clic derecho → **Renovar membresía…**). Siempre se pide la **clave de un administrador** antes de abrir la ventana de renovación, aunque ya haya entrado al módulo con clave. Luego se llena igual que en [Pagos y membresías](tema:pagos). Para clientes inactivos no se puede: primero hay que activarlos.
 
 ## La ficha del cliente
 
@@ -118,5 +122,5 @@ Los clientes **nunca se borran**: así se conserva su historial de pagos y asist
 | **Ctrl+N** | Nuevo cliente. |
 | **Ctrl+F** | Ir al buscador. |
 | **Ctrl+K** | Búsqueda rápida desde cualquier pantalla. |
-| **Ctrl+R** | En la ficha: renovar membresía. |
+| **Ctrl+R** | En la lista o en la ficha: renovar la membresía del cliente (pide la clave de un administrador). |
 | **F1** | Esta ayuda. |

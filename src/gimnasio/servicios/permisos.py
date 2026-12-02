@@ -98,3 +98,10 @@ def exigir(actual: UsuarioActual | None, permiso: Permiso) -> None:
         raise ErrorPermiso("Debe iniciar sesión para realizar esta acción.")
     if not tiene_permiso(actual.rol, permiso):
         raise ErrorPermiso("No tiene permiso para realizar esta acción.")
+
+
+def puede_reactivar(actual: UsuarioActual) -> bool:
+    """Reactivar un cliente inactivo es libre (decisión del dueño, 02/12/2026): lo puede
+    hacer el administrador y también Recepción, sin clave. Inactivar sigue siendo solo
+    del administrador."""
+    return actual.puede(Permiso.ACTIVAR_CLIENTES) or actual.puede(Permiso.REGISTRAR_PAGOS)

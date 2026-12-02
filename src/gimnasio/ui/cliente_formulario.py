@@ -25,7 +25,7 @@ from gimnasio.servicios.clientes import (
 )
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio
-from gimnasio.servicios.permisos import Permiso, UsuarioActual
+from gimnasio.servicios.permisos import Permiso, UsuarioActual, puede_reactivar
 from gimnasio.servicios.autorizaciones import PARA_INSCRIPCION
 from gimnasio.ui.autorizacion import asegurar_autorizacion, olvidar_autorizacion_si_falla
 from gimnasio.ui.comunes import boton, etiqueta, mostrar_error
@@ -322,7 +322,7 @@ class DialogoCliente(_DialogoBase):
         if e.activo:
             pregunta = (f"{e.nombre} ya está registrado con el código {e.codigo}.\n"
                         "¿Desea abrir su ficha?")
-        elif self._actual.puede(Permiso.ACTIVAR_CLIENTES):
+        elif puede_reactivar(self._actual):
             pregunta = (f"{e.nombre} ya estuvo inscrito con el código {e.codigo} y está "
                         "inactivo.\n¿Desea reactivarlo con su mismo código y abrir su ficha?")
         else:
@@ -333,7 +333,7 @@ class DialogoCliente(_DialogoBase):
             self.mostrar_error(str(e))
             return
         try:
-            if not e.activo and self._actual.puede(Permiso.ACTIVAR_CLIENTES):
+            if not e.activo and puede_reactivar(self._actual):
                 clientes.activar(self._actual, e.cliente_id)
             self.ficha = clientes.obtener_ficha(self._actual, e.cliente_id)
         except ErrorNegocio as error:

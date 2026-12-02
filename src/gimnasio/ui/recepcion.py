@@ -33,11 +33,9 @@ from gimnasio.servicios.asistencia import (
     AMARILLO, DUPLICADO_BLOQUEADO, DUPLICADO_CONFIRMAR, RECHAZADO, ROJO, VERDE,
     ResultadoIngreso, TarjetaIngreso,
 )
-from gimnasio.servicios.autorizaciones import PARA_ACTIVACION
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio
 from gimnasio.servicios.permisos import Permiso, UsuarioActual
-from gimnasio.ui.autorizacion import pedir_autorizacion
 from gimnasio.ui.comunes import boton, etiqueta, mostrar_error
 from gimnasio.ui.dialogos import _DialogoBase, campo_clave
 
@@ -153,6 +151,7 @@ class TarjetaRecepcion(QFrame):
         self.botones = QGridLayout()
         self.botones.setSpacing(10)
         self.boton_renovar = boton("Renovar ahora (F2)", principal=True)
+        self.boton_renovar.setToolTip("Pide la clave de un administrador antes de renovar.")
         self.boton_autorizar = boton("Ingreso autorizado (F3)")
         self.boton_activar = boton("Activar cliente (F5)", principal=True)
         self.boton_ficha = boton("Ver ficha (F4)")
@@ -435,8 +434,7 @@ class PantallaRecepcion(QWidget):
                                          activar=self._puede_activar(self.ultimo.tarjeta))
 
     def _puede_activar(self, t: TarjetaIngreso) -> bool:
-        """Activar se ofrece cuando el cliente está inactivo. El administrador lo hace
-        directo; Recepción, con la clave de un administrador."""
+        """Activar se ofrece cuando el cliente está inactivo (libre, sin clave)."""
         return (bool(t.cliente_id) and not t.activo
                 and (self._actual.puede(Permiso.ACTIVAR_CLIENTES)
                      or self._actual.puede(Permiso.REGISTRAR_PAGOS)))
@@ -490,18 +488,13 @@ class PantallaRecepcion(QWidget):
             self._avisar("Primero digite o pase el código de un cliente activo; luego F2 "
                          "renueva su membresía.")
             return
-        from gimnasio.ui.pagos import DialogoMembresia
+        from gimnasio.ui.pagos import renovar_con_clave
 
-        try:
-            dialogo = DialogoMembresia(self._servicios, self._actual, r.tarjeta.cliente_id,
-                                       r.tarjeta.nombre_completo, padre=self,
-                                       autorizacion=autorizacion)
-        except ErrorNegocio as e:
-            mostrar_error(self, e)
-            return
-        if self.abrir is not None:
-            dialogo.abrir = self.abrir
-        if dialogo.exec():
+        # Siempre con la clave de un administrador, pedida antes de abrir la ventana
+        # (la de activar al cliente, si viene, sirve también para este cobro).
+        if renovar_con_clave(self, self._servicios, self._actual, r.tarjeta.cliente_id,
+                             r.tarjeta.nombre_completo, abrir=self.abrir,
+                             autorizacion=autorizacion):
             if r.estado == RECHAZADO:
                 try:
                     self.mostrar(self._servicios.asistencia.confirmar_tras_renovar(
@@ -518,18 +511,13 @@ class PantallaRecepcion(QWidget):
         self.enfocar()
 
     def activar(self) -> None:
-        """Activa al cliente inactivo de la tarjeta (con la clave de un administrador si
-        es Recepción) y abre enseguida el cobro de la mensualidad."""
+        """Activa al cliente inactivo de la tarjeta (libre, sin clave) y abre enseguida
+        el cobro de la mensualidad, que sí pide la clave de un administrador."""
         r = self.ultimo
         if r is None or self.tarjeta.boton_activar.isHidden():
             return
-        ok, autorizacion = pedir_autorizacion(self, self._servicios, self._actual,
-                                              PARA_ACTIVACION)
-        if not ok:
-            self.enfocar()
-            return
         try:
-            self._servicios.clientes.activar(self._actual, r.tarjeta.cliente_id, autorizacion)
+            self._servicios.clientes.activar(self._actual, r.tarjeta.cliente_id)
         except ErrorNegocio as e:
             mostrar_error(self, e)
             self.enfocar()
@@ -540,10 +528,7 @@ class PantallaRecepcion(QWidget):
             ficha=self._actual.puede(Permiso.VER_CLIENTES))
         self._avisar("✔ Cliente activado. Ahora cobre la mensualidad.")
         if self._actual.puede(Permiso.REGISTRAR_PAGOS):
-            # La misma clave sirve para este cobro (no se vuelve a pedir).
-            self.renovar(autorizacion)
-        # Si no se cobró, la clave no queda sirviendo para otra cosa.
-        self._servicios.autorizaciones.revocar(autorizacion)
+            self.renovar()  # el cobro pide la clave de un administrador
 
     def autorizar(self) -> None:
         r = self._rechazo_actual()

@@ -431,25 +431,21 @@ def test_busqueda_ctrl_k_pide_la_clave(qapp, servicios, admin, cliente, monkeypa
     v.close()
 
 
-def test_recepcion_activa_cliente_inactivo_con_clave_y_cobra_con_la_misma(
+def test_recepcion_activa_libre_pero_cobrar_pide_clave(
     servicios, admin, recepcion, plan, cliente, fabrica
 ):
+    """Decisión del 02/12/2026: reactivar es libre; cobrar la mensualidad pide la clave."""
     servicios.clientes.inactivar(admin, cliente, "Retiro")
-    with pytest.raises(ErrorAutorizacion):
-        servicios.clientes.activar(recepcion, cliente)
-    with pytest.raises(ErrorAutorizacion):  # la clave de un pago no sirve para activar
-        servicios.clientes.activar(recepcion, cliente, clave(servicios, recepcion, PARA_PAGO))
-    aut = clave(servicios, recepcion, PARA_ACTIVACION)
-    servicios.clientes.activar(recepcion, cliente, aut)
+    servicios.clientes.activar(recepcion, cliente)  # sin clave
     assert servicios.clientes.obtener_ficha(admin, cliente).activo
-    # La misma clave sirve para cobrarle la mensualidad, y solo una vez.
+    with pytest.raises(ErrorAutorizacion):
+        servicios.pagos.registrar_membresia(recepcion, cliente, plan.id,
+                                            pago=DatosPago(120_000))
+    aut = clave(servicios, recepcion, PARA_PAGO)
     servicios.pagos.registrar_membresia(recepcion, cliente, plan.id, autorizacion=aut,
                                         pago=DatosPago(120_000))
-    with pytest.raises(ErrorAutorizacion):
-        servicios.pagos.registrar_pago(recepcion, cliente, DatosPago(1_000), concepto="otro",
-                                       autorizacion=aut)
     usos = auditorias(fabrica, "operacion_autorizada")
-    assert [u["operacion"] for u in usos] == ["activación", "membresía"]
+    assert [u["operacion"] for u in usos] == ["membresía"]
     assert auditorias(fabrica, "cliente_activado")[0]["codigo"]
 
 
