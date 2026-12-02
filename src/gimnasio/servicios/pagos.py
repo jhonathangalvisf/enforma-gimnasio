@@ -43,6 +43,7 @@ from gimnasio.servicios.autorizaciones import (
 from gimnasio.servicios.configuracion import ServicioConfiguracion
 from gimnasio.servicios.errores import ErrorPermiso, ErrorValidacion
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, exigir
+from gimnasio.servicios.planes import plan_predeterminado
 from gimnasio.servicios.sesion import Reloj, usuario_vigente
 
 METODOS = {"efectivo": "Efectivo", "tarjeta": "Tarjeta", "transferencia": "Transferencia"}
@@ -339,7 +340,8 @@ class ServicioPagos:
     def proponer_membresia(
         self, actual: UsuarioActual, cliente_id: int, plan_id: int | None = None
     ) -> PropuestaMembresia:
-        """Renovación rápida: el último plan del cliente (si sigue activo), la fecha de
+        """Renovación rápida: el último plan del cliente (si sigue activo; si no, el
+        plan Mensual), la fecha de
         inicio según RN-04, la fecha de fin y el precio del plan."""
         exigir(actual, Permiso.REGISTRAR_PAGOS)
         with self._fabrica() as sesion:
@@ -350,6 +352,9 @@ class ServicioPagos:
                 plan_ultimo = sesion.get(Plan, ultima.plan_id)
                 if plan_ultimo and plan_ultimo.activo:
                     plan_id = plan_ultimo.id
+            if plan_id is None:  # sin plan elegido antes: Mensual por defecto
+                predeterminado = plan_predeterminado(sesion)
+                plan_id = predeterminado.id if predeterminado else None
             plan = sesion.get(Plan, plan_id) if plan_id else None
             inicio = calcular_inicio_renovacion(
                 fin_actual, self.hoy(), self._configuracion.obtener("renovacion_anticipada", sesion)

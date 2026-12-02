@@ -734,6 +734,10 @@ class DialogoVigencia(_DialogoBase):
             self.campo_plan = QComboBox()
             for plan_id, nombre in servicios.clientes.planes(actual):
                 self.campo_plan.addItem(nombre, plan_id)
+            # Mensual queda escogido; otro plan se elige a mano.
+            indice = self.campo_plan.findData(servicios.clientes.plan_predeterminado(actual))
+            if indice >= 0:
+                self.campo_plan.setCurrentIndex(indice)
             self.formulario.addRow("Plan *", self.campo_plan)
         self.campo_motivo = QLineEdit()
         self.campo_motivo.setMaxLength(150)

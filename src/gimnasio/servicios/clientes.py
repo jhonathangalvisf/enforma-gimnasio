@@ -38,6 +38,7 @@ from gimnasio.servicios.configuracion import ServicioConfiguracion
 from gimnasio.servicios.errores import ErrorPermiso, ErrorValidacion
 from gimnasio.servicios.pagos import saldos_por_membresia
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, exigir
+from gimnasio.servicios.planes import plan_predeterminado
 from gimnasio.servicios.sesion import Reloj, usuario_vigente
 from gimnasio.texto import normalizar
 
@@ -1029,6 +1030,13 @@ class ServicioClientes:
             return [tuple(f) for f in sesion.execute(
                 select(Plan.id, Plan.nombre).order_by(Plan.activo.desc(), Plan.nombre)
             )]
+
+    def plan_predeterminado(self, actual: UsuarioActual) -> int | None:
+        """Plan que queda escogido al asignar vigencia: Mensual (se cambia a mano)."""
+        exigir(actual, Permiso.VER_CLIENTES)
+        with self._fabrica() as sesion:
+            plan = plan_predeterminado(sesion)
+            return plan.id if plan else None
 
     # --- exportación ----------------------------------------------------------------
     COLUMNAS_EXPORTACION = (

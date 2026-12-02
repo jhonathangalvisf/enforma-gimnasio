@@ -57,6 +57,7 @@ ACCIONES = {
     "plan_activado": "Plan activado",
     "plan_desactivado": "Plan desactivado",
     "planes_ejemplo_creados": "Planes del gimnasio preparados",
+    "plan_por_defecto_corregido": "Vigencias con plan Año pasadas a Mensual",
     "membresia_registrada": "Membresía registrada",
     "membresia_anulada": "Membresía anulada",
     "pago_registrado": "Pago registrado",
