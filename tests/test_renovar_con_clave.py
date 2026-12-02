@@ -14,7 +14,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 import gimnasio.ui.autorizacion as ua  # noqa: E402
-from gimnasio.servicios.autorizaciones import PARA_ACTIVACION, PARA_PAGO  # noqa: E402
+from gimnasio.servicios.autorizaciones import PARA_PAGO  # noqa: E402
 from gimnasio.servicios.pagos import DatosPago  # noqa: E402
 from gimnasio.ui.cliente_ficha import DialogoFicha  # noqa: E402
 from gimnasio.ui.clientes import PantallaClientes  # noqa: E402
@@ -123,16 +123,51 @@ def test_clave_cancelada_no_queda_sirviendo(qapp, pantalla, servicios, recepcion
         servicios.autorizaciones.verificar(recepcion, usadas[0], PARA_PAGO)
 
 
-def test_activar_y_cobrar_con_una_sola_clave(qapp, pantalla, servicios, admin, plan, abiertos,
-                                             monkeypatch):
-    clave = Clave()
+def test_activar_es_libre_y_cobrar_pide_la_clave(qapp, pantalla, servicios, admin, plan,
+                                                 abiertos, monkeypatch):
+    """Reactivar no pide clave (decisión del 02/12/2026); el cobro que sigue sí."""
+    clave = Clave(aceptar=False)
     monkeypatch.setattr(ua, "PEDIR", clave)
     c = nuevo_cliente(servicios, admin)
     servicios.clientes.inactivar(admin, c.id, "Se retiró")
     lector(qapp, pantalla, c.codigo)
     pantalla.tarjeta.boton_activar.click()
-    assert clave.pedidas == [PARA_ACTIVACION] and len(abiertos) == 1
-    assert abiertos[0].resultado is not None
+    assert servicios.clientes.obtener_ficha(admin, c.id).activo  # activado sin clave
+    assert clave.pedidas == [PARA_PAGO] and abiertos == []  # el cobro pidió la clave
+    assert not pantalla.tarjeta.boton_renovar.isHidden()
+
+
+def test_asistencia_renovar_pide_la_clave(qapp, servicios, recepcion, admin, plan, abiertos,
+                                          monkeypatch):
+    from gimnasio.ui.asistencia import PestanaIngreso
+    from tests.test_ui_recepcion import Sonido
+
+    clave = Clave(aceptar=False)
+    monkeypatch.setattr(ua, "PEDIR", clave)
+    p = PestanaIngreso(servicios, recepcion)
+    p.sonar = Sonido()
+    p.show()
+    qapp.processEvents()
+    c = vencido(servicios, admin, plan)
+    lector(qapp, p, c.codigo)
+    assert not p.tarjeta.boton_renovar.isHidden()
+    QTest.keyClick(p.campo, Qt.Key.Key_F2)
+    assert clave.pedidas == [PARA_PAGO] and abiertos == []
+    clave.aceptar = True
+    p.tarjeta.boton_renovar.click()
+    assert len(abiertos) == 1 and abiertos[0].resultado is not None
+    assert p.tarjeta.color == "verde"
+
+
+def test_recepcion_reactiva_desde_la_ficha(qapp, servicios, recepcion, admin):
+    c = nuevo_cliente(servicios, admin)
+    servicios.clientes.inactivar(admin, c.id, "Se retiró")
+    f = DialogoFicha(servicios, recepcion, c.id)
+    assert f.boton_estado is not None and f.boton_estado.text() == "Activar cliente"
+    f.cambiar_estado()
+    assert servicios.clientes.obtener_ficha(admin, c.id).activo
+    activo = DialogoFicha(servicios, recepcion, c.id)
+    assert activo.boton_estado is None  # inactivar sigue siendo solo del administrador
 
 
 def test_lista_de_clientes_tiene_renovar_con_clave(qapp, servicios, admin, plan, abiertos,

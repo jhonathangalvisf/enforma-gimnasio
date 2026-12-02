@@ -33,11 +33,9 @@ from gimnasio.servicios.asistencia import (
     AMARILLO, DUPLICADO_BLOQUEADO, DUPLICADO_CONFIRMAR, RECHAZADO, ROJO, VERDE,
     ResultadoIngreso, TarjetaIngreso,
 )
-from gimnasio.servicios.autorizaciones import PARA_ACTIVACION
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio
 from gimnasio.servicios.permisos import Permiso, UsuarioActual
-from gimnasio.ui.autorizacion import pedir_clave_siempre
 from gimnasio.ui.comunes import boton, etiqueta, mostrar_error
 from gimnasio.ui.dialogos import _DialogoBase, campo_clave
 
@@ -436,8 +434,7 @@ class PantallaRecepcion(QWidget):
                                          activar=self._puede_activar(self.ultimo.tarjeta))
 
     def _puede_activar(self, t: TarjetaIngreso) -> bool:
-        """Activar se ofrece cuando el cliente está inactivo. El administrador lo hace
-        directo; Recepción, con la clave de un administrador."""
+        """Activar se ofrece cuando el cliente está inactivo (libre, sin clave)."""
         return (bool(t.cliente_id) and not t.activo
                 and (self._actual.puede(Permiso.ACTIVAR_CLIENTES)
                      or self._actual.puede(Permiso.REGISTRAR_PAGOS)))
@@ -514,20 +511,13 @@ class PantallaRecepcion(QWidget):
         self.enfocar()
 
     def activar(self) -> None:
-        """Activa al cliente inactivo de la tarjeta (con la clave de un administrador si
-        es Recepción) y abre enseguida el cobro de la mensualidad."""
+        """Activa al cliente inactivo de la tarjeta (libre, sin clave) y abre enseguida
+        el cobro de la mensualidad, que sí pide la clave de un administrador."""
         r = self.ultimo
         if r is None or self.tarjeta.boton_activar.isHidden():
             return
-        # La clave se pide siempre (también al administrador): la misma sirve para
-        # activar y para cobrar la mensualidad enseguida.
-        ok, autorizacion = pedir_clave_siempre(self, self._servicios, self._actual,
-                                               PARA_ACTIVACION)
-        if not ok:
-            self.enfocar()
-            return
         try:
-            self._servicios.clientes.activar(self._actual, r.tarjeta.cliente_id, autorizacion)
+            self._servicios.clientes.activar(self._actual, r.tarjeta.cliente_id)
         except ErrorNegocio as e:
             mostrar_error(self, e)
             self.enfocar()
@@ -538,10 +528,7 @@ class PantallaRecepcion(QWidget):
             ficha=self._actual.puede(Permiso.VER_CLIENTES))
         self._avisar("✔ Cliente activado. Ahora cobre la mensualidad.")
         if self._actual.puede(Permiso.REGISTRAR_PAGOS):
-            # La misma clave sirve para este cobro (no se vuelve a pedir).
-            self.renovar(autorizacion)
-        # Si no se cobró, la clave no queda sirviendo para otra cosa.
-        self._servicios.autorizaciones.revocar(autorizacion)
+            self.renovar()  # el cobro pide la clave de un administrador
 
     def autorizar(self) -> None:
         r = self._rechazo_actual()

@@ -12,8 +12,8 @@ Cómo funciona:
    memoria del programa, vence pronto y se puede usar un número limitado de veces:
    - "pago": un cobro.
    - "inscripcion": inscribir al cliente y su primer cobro (2 usos).
-   - "activacion": activar a un cliente inactivo desde Recepción y cobrarle la
-     mensualidad (2 usos).
+   - "activacion": ya no se pide (desde el 02/12/2026 reactivar es libre; el cobro
+     de la mensualidad pide su clave "pago").
    - "modulo_pagos": ver la caja y consultar pagos mientras la pantalla esté abierta.
 3. También el módulo Clientes (datos confidenciales) pide la clave cada vez que se entra,
    al administrador incluido ("modulo_clientes": la lista y los contadores mientras la

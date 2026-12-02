@@ -28,7 +28,7 @@ from gimnasio.servicios.clientes import (
 from gimnasio.servicios.autorizaciones import PARA_MODULO_CLIENTES, Autorizacion
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio, ErrorValidacion
-from gimnasio.servicios.permisos import Permiso, UsuarioActual
+from gimnasio.servicios.permisos import Permiso, UsuarioActual, puede_reactivar
 from gimnasio.ui.comunes import boton, etiqueta, mostrar_error
 
 TAMANO_PAGINA = 200
@@ -631,7 +631,8 @@ class PantallaClientes(QWidget):
         editar = QAction("Modificar datos", menu)
         editar.triggered.connect(lambda: self._modificar(fila.id))
         menu.addAction(editar)
-        if self._actual.puede(Permiso.ACTIVAR_CLIENTES):
+        if (self._actual.puede(Permiso.ACTIVAR_CLIENTES)
+                or (fila.estado != "activo" and puede_reactivar(self._actual))):
             menu.addSeparator()
             from gimnasio.ui.cliente_ficha import cambiar_estado
 

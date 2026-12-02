@@ -20,7 +20,7 @@ from gimnasio.servicios.clientes import (
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio, ErrorValidacion
 from gimnasio.servicios.pagos import CONCEPTOS, METODOS, numero_recibo
-from gimnasio.servicios.permisos import Permiso, UsuarioActual
+from gimnasio.servicios.permisos import Permiso, UsuarioActual, puede_reactivar
 from gimnasio.ui.clientes import COLOR_VIGENCIA, texto_vigencia
 from gimnasio.ui.comunes import boton, celda, etiqueta, mostrar_error, tabla
 from gimnasio.ui.dialogos import _DialogoBase
@@ -455,7 +455,9 @@ class DialogoFicha(QDialog):
             self.boton_vigencia.clicked.connect(self.cambiar_vigencia)
             fila.addWidget(self.boton_vigencia)
         self.boton_estado = None
-        if self._actual.puede(Permiso.ACTIVAR_CLIENTES):
+        # Inactivar: solo el administrador. Activar (reactivar): libre, también Recepción.
+        if (self._actual.puede(Permiso.ACTIVAR_CLIENTES)
+                or (not f.activo and puede_reactivar(self._actual))):
             self.boton_estado = boton("Inactivar cliente…" if f.activo else "Activar cliente")
             self.boton_estado.clicked.connect(self.cambiar_estado)
             fila.addWidget(self.boton_estado)

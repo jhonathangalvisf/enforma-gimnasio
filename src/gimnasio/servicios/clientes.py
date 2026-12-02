@@ -31,7 +31,7 @@ from gimnasio.modelos import (
 from gimnasio.servicios import auditoria
 from gimnasio.servicios.auditoria import inicio_dia_utc
 from gimnasio.servicios.autorizaciones import (
-    PARA_ACTIVACION, PARA_INSCRIPCION, Autorizacion, ServicioAutorizaciones, registrar_uso,
+    PARA_INSCRIPCION, Autorizacion, ServicioAutorizaciones, registrar_uso,
 )
 from gimnasio.servicios.autorizaciones import PARA_MODULO_CLIENTES
 from gimnasio.servicios.configuracion import ServicioConfiguracion
@@ -812,13 +812,12 @@ class ServicioClientes:
 
     def activar(self, actual: UsuarioActual, cliente_id: int,
                 autorizacion: Autorizacion | None = None) -> None:
-        """Vuelve a activar a un cliente inactivo. El administrador lo hace directo;
-        Recepción (botón «Activar cliente») con la clave de un administrador
-        ("activacion"), que sirve también para cobrarle la mensualidad enseguida."""
-        admin = None
+        """Vuelve a activar a un cliente inactivo. Decisión del dueño (02/12/2026):
+        reactivar es libre (sin clave) para el administrador y para Recepción; lo que
+        pide la clave es el cobro de la mensualidad (renovar). `autorizacion` se acepta
+        por compatibilidad y no se exige."""
         if not actual.puede(Permiso.ACTIVAR_CLIENTES):
             exigir(actual, Permiso.REGISTRAR_PAGOS)
-            admin = self._autorizaciones.verificar(actual, autorizacion, PARA_ACTIVACION)
         ahora = self._reloj()
         with self._fabrica() as sesion:
             usuario_vigente(sesion, actual)
@@ -831,9 +830,7 @@ class ServicioClientes:
                 sesion, "cliente_activado", "clientes", usuario_id=actual.id,
                 entidad_id=cliente.id, detalle={"codigo": cliente.codigo}, momento=ahora,
             )
-            registrar_uso(sesion, actual, admin, "activación", ahora, cliente=cliente.codigo)
             sesion.commit()
-        self._autorizaciones.gastar(autorizacion)
 
     # --- consulta ---------------------------------------------------------------------
     def obtener_ficha(
