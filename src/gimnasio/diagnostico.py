@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from gimnasio import __version__
+from gimnasio.version import version_visible
 from gimnasio import config as cfg
 from gimnasio import rutas
 
@@ -210,7 +211,7 @@ def revisar_ultima_copia(carpeta: Path) -> Revision:
 def diagnosticar(carpeta: Path | None = None, verificar_copia: bool = True) -> Informe:
     carpeta = Path(carpeta) if carpeta else cfg.carpeta_datos()
     revisiones = [
-        Revision("Versión", OK, f"Enforma {__version__}"),
+        Revision("Versión", OK, f"Enforma {version_visible()}"),
         revisar_archivos_programa(),
         revisar_zona_horaria(),
         revisar_carpeta_datos(carpeta),

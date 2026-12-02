@@ -19,6 +19,8 @@ pip install -r requirements.txt --quiet || goto error
 pip install -e . --quiet || goto error
 for /f %%v in ('python -c "import gimnasio; print(gimnasio.__version__)"') do set VERSION=%%v
 echo        Version %VERSION%
+rem Fecha y commit de esta construccion: se ven junto a la version en el programa.
+powershell -NoProfile -Command "$c = (git rev-parse --short=7 HEAD 2>$null); if (-not $c) { $c = 'local' }; (Get-Date -Format 'dd/MM/yyyy') + ' · ' + $c | Set-Content -Encoding utf8 src\gimnasio\compilacion.txt"
 
 echo [3/6] Manual en PDF...
 python empaquetado\manual_pdf.py || goto error

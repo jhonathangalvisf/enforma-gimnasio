@@ -32,3 +32,6 @@ logs/
 Thumbs.db
 .DS_Store
 *.enfbak
+
+# Fecha y commit de la construcción (lo escribe el empaquetado)
+src/gimnasio/compilacion.txt

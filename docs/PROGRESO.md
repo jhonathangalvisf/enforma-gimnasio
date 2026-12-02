@@ -1,5 +1,20 @@
 # Progreso
 
+## Instalador: versión 1.1.0 visible y aviso de instalador viejo ✅ (02/12/2026)
+
+### Qué pasó
+- El dueño instaló el 02/12 «el instalador nuevo» y no vio los cambios del 27/11. En su PC, `C:\Program Files\Enforma\_internal\migraciones\versions` llegaba solo hasta `0009`: se instaló un instalador **anterior** (sin las migraciones 0010 y 0011). El código en `main` sí tenía todo.
+- Causa de raíz: todos los instaladores se llamaban igual (`Enforma-Instalador-1.0.0`, mismo nombre de artifact y de archivo) y la versión nunca cambiaba, así que era imposible distinguir uno viejo de uno nuevo, ni en Descargas ni en el programa.
+
+### Qué se hizo
+- Versión **1.1.0** (`gimnasio/__init__.py` y `enforma.iss`; una prueba exige que coincidan).
+- `gimnasio/version.py`: la versión visible lleva la fecha (hora de Colombia) y el commit de la construcción, p. ej. `1.1.0 (02/12/2026 · 2f3e216)`. El workflow y `construir.bat` escriben `gimnasio/compilacion.txt` (no se sube al repo) y PyInstaller lo empaqueta. Se ve en el inicio de sesión, la barra de estado, el diagnóstico, la prueba de humo y el registro de arranque.
+- El artifact del workflow ahora se llama `Enforma-Instalador-<versión>-<aaaa-mm-dd>-<commit>`.
+- El instalador avisa (y por defecto no sigue) si la versión instalada es más nueva que la que se intenta instalar.
+
+### Para las próximas entregas
+- **Subir `__version__` en cada entrega** (y el `#define Version` de `enforma.iss`).
+
 ## Pantallas que quedaban cortadas y casillero a $1 ✅ (27/11/2026)
 
 ### Qué se hizo
