@@ -14,7 +14,7 @@ Este manual explica cómo instalar Enforma en el computador del gimnasio, cómo 
 
 ## 2. Instalar
 
-1. Copie el archivo `Enforma-Instalador-1.1.0.exe` al computador (el número cambia con cada versión).
+1. Copie el archivo `Enforma-Instalador-1.1.2.exe` al computador (el número cambia con cada versión).
 2. Haga doble clic en el archivo.
 3. Windows puede mostrar **"Windows protegió su PC"** porque el instalador no tiene firma digital. Pulse **Más información** y luego **Ejecutar de todas formas**. Es normal en programas hechos a la medida.
 4. Acepte el aviso de **Control de cuentas de usuario** (pide permiso de administrador).

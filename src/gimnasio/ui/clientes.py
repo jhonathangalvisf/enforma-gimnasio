@@ -207,6 +207,12 @@ class PantallaClientes(QWidget):
         cabecera.addStretch(1)
         self.boton_nuevo = boton("Nuevo cliente  (Ctrl+N)", principal=True)
         self.boton_ficha = boton("Ver ficha")
+        # Renovar directo desde la lista (pide la clave de un administrador cada vez).
+        self.boton_renovar = boton("Renovar membresía  (Ctrl+R)", principal=True)
+        self.boton_renovar.setToolTip("Renueva la membresía del cliente seleccionado. "
+                                      "Pide la clave de un administrador.")
+        self.boton_renovar.setVisible(actual.puede(Permiso.REGISTRAR_PAGOS))
+        cabecera.addWidget(self.boton_renovar)
         cabecera.addWidget(self.boton_ficha)
         cabecera.addWidget(self.boton_nuevo)
         self.boton_excel = self.boton_pdf = None
@@ -261,7 +267,9 @@ class PantallaClientes(QWidget):
         self.tabla.activated.connect(lambda _: self.ver_ficha())
         self.tabla.customContextMenuRequested.connect(self._menu_contextual)
         self.boton_ficha.clicked.connect(self.ver_ficha)
+        self.boton_renovar.clicked.connect(self.renovar)
         self.boton_nuevo.clicked.connect(self.nuevo)
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=self._si_desbloqueado(self.renovar))
         QShortcut(QKeySequence("Ctrl+N"), self, activated=self._si_desbloqueado(self.nuevo))
         QShortcut(QKeySequence("Ctrl+F"), self,
                   activated=self._si_desbloqueado(self.enfocar_busqueda))
@@ -518,6 +526,29 @@ class PantallaClientes(QWidget):
         if cliente_id is not None:
             self.abrir_ficha.emit(cliente_id)
 
+    def renovar(self) -> bool:
+        """Renueva la membresía del cliente seleccionado en la lista. Pide la clave de un
+        administrador antes de abrir la ventana (también al administrador)."""
+        if not self._actual.puede(Permiso.REGISTRAR_PAGOS):
+            return False
+        filas = self.tabla.selectionModel().selectedRows()
+        if not filas:
+            mostrar_error(self, ErrorValidacion(
+                "Primero seleccione un cliente de la lista y luego pulse «Renovar membresía»."))
+            return False
+        fila = self.modelo.filas[filas[0].row()]
+        if fila.estado != "activo":
+            mostrar_error(self, ErrorValidacion(
+                f"{fila.nombre_completo} está inactivo: primero hay que activarlo."))
+            return False
+        from gimnasio.ui.pagos import renovar_con_clave
+
+        if renovar_con_clave(self, self._servicios, self._actual, fila.id,
+                             fila.nombre_completo):
+            self.recargar()
+            return True
+        return False
+
     def nuevo(self) -> None:
         from gimnasio.ui.cliente_formulario import DialogoCliente
 
@@ -593,6 +624,10 @@ class PantallaClientes(QWidget):
         ver = QAction("Ver ficha", menu)
         ver.triggered.connect(self.ver_ficha)
         menu.addAction(ver)
+        if self._actual.puede(Permiso.REGISTRAR_PAGOS) and fila.estado == "activo":
+            renovar = QAction("Renovar membresía…", menu)
+            renovar.triggered.connect(self.renovar)
+            menu.addAction(renovar)
         editar = QAction("Modificar datos", menu)
         editar.triggered.connect(lambda: self._modificar(fila.id))
         menu.addAction(editar)

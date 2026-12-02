@@ -29,8 +29,8 @@ Si quien trabaja es administrador, no se le pide nada.
 
 ## Vender o renovar una membresía
 
-1. Abra la ficha del cliente y vaya a la pestaña **Membresías**.
-2. Pulse **Renovar membresía (Ctrl+R)**. Desde Recepción, con la tarjeta roja, también puede presionar **F2**.
+1. Abra la ficha del cliente y vaya a la pestaña **Membresías** y pulse **Renovar membresía (Ctrl+R)**. También puede hacerlo desde la lista de [Clientes](tema:clientes): seleccione al cliente y pulse **Renovar membresía** (o clic derecho → Renovar membresía). Desde Recepción, con el cliente en la tarjeta, presione **Renovar ahora (F2)**.
+2. **Siempre se pide la clave de un administrador antes de abrir la ventana**, también si el programa está abierto con un usuario administrador. Si la clave no es correcta o pulsa Cancelar, no se abre nada. Esa misma clave sirve para el cobro: no se vuelve a pedir al registrar.
 3. Ya viene elegido el último plan del cliente. Cámbielo si hace falta.
 4. Revise la fecha en que **inicia**. Debajo aparece hasta cuándo **vence**.
 5. En **Pago completo** el **monto** ya trae el valor total del plan y no se puede cambiar (no se reciben abonos). Elija el **método** (efectivo, tarjeta o transferencia) y la **referencia** (obligatoria con tarjeta o transferencia: el número de aprobación o de la transacción).

@@ -329,6 +329,39 @@ class DialogoMembresia(_DialogoBase):
         self.accept()
 
 
+
+def renovar_con_clave(padre: QWidget | None, servicios: Servicios, actual: UsuarioActual,
+                      cliente_id: int, nombre_cliente: str = "",
+                      abrir: Callable[[Path], None] | None = None,
+                      autorizacion: Autorizacion | None = None,
+                      titulo: str = "Renovar membresía") -> bool:
+    """Renovar (o pagar la mensualidad) desde Recepción, la lista de Clientes o la ficha.
+
+    Regla del dueño (02/12/2026): antes de abrir la ventana se pide **siempre** la clave
+    de un administrador, también si quien trabaja es administrador. Esa misma clave
+    sirve para el cobro (no se pide dos veces). Si ya viene una autorización (p. ej. la
+    de activar al cliente) no se vuelve a pedir. Devuelve True si quedó registrada."""
+    propia = autorizacion is None
+    if propia:
+        ok, autorizacion = pedir_clave_siempre(padre, servicios, actual, PARA_PAGO)
+        if not ok:
+            return False
+    try:
+        dialogo = DialogoMembresia(servicios, actual, cliente_id, nombre_cliente, padre=padre,
+                                   titulo=titulo, autorizacion=autorizacion)
+    except ErrorNegocio as e:
+        if propia:
+            servicios.autorizaciones.revocar(autorizacion)
+        mostrar_error(padre, e)
+        return False
+    if abrir is not None:
+        dialogo.abrir = abrir
+    hecho = bool(dialogo.exec())
+    if propia:
+        # Si se canceló, la clave no queda sirviendo para otra cosa.
+        servicios.autorizaciones.revocar(autorizacion)
+    return hecho
+
 class DialogoPago(_DialogoBase):
     """Pago del saldo que una membresía traía de antes (completo, si se indica) o pago de
     otro concepto."""

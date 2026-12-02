@@ -338,8 +338,8 @@ class DialogoFicha(QDialog):
         self.boton_renovar.clicked.connect(self.renovar)
         self.boton_abono.clicked.connect(self.registrar_abono)
         self.boton_renovar.setEnabled(self._actual.puede(Permiso.REGISTRAR_PAGOS) and f.activo)
-        if not f.activo:
-            self.boton_renovar.setToolTip("El cliente está inactivo.")
+        self.boton_renovar.setToolTip("Pide la clave de un administrador antes de renovar."
+                                      if f.activo else "El cliente está inactivo.")
         pestana = _tabla_con(
             ["Plan", "Inicio", "Fin", "Precio pactado", "Pagado", "Saldo", "Estado", "Observación"],
             [[m.plan, celda(fecha(m.fecha_inicio), orden=m.fecha_inicio),
@@ -509,16 +509,11 @@ class DialogoFicha(QDialog):
     def renovar(self) -> None:
         if not self.boton_renovar.isEnabled():
             return
-        from gimnasio.ui.pagos import DialogoMembresia
+        from gimnasio.ui.pagos import renovar_con_clave
 
-        try:
-            dialogo = DialogoMembresia(self._servicios, self._actual, self._cliente_id,
-                                       self.ficha.nombre_completo, padre=self)
-        except ErrorNegocio as e:
-            mostrar_error(self, e)
-            return
-        dialogo.abrir = self.abrir
-        if dialogo.exec():
+        # Siempre con la clave de un administrador, pedida antes de abrir la ventana.
+        if renovar_con_clave(self, self._servicios, self._actual, self._cliente_id,
+                             self.ficha.nombre_completo, abrir=self.abrir):
             self._recargar_en(PESTANA_MEMBRESIAS)
 
     def registrar_abono(self) -> None:

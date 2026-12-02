@@ -64,6 +64,10 @@ El formulario muestra el **código que sigue** en el consecutivo (por ejemplo 00
 
 Tipos de documento: CC y TI (solo números, de 5 a 11 dígitos), CE, Pasaporte y PPT.
 
+## Renovar desde la lista
+
+Seleccione al cliente en la lista y pulse el botón grande **Renovar membresía** (o **Ctrl+R**, o clic derecho → **Renovar membresía…**). Siempre se pide la **clave de un administrador** antes de abrir la ventana de renovación, aunque ya haya entrado al módulo con clave. Luego se llena igual que en [Pagos y membresías](tema:pagos). Para clientes inactivos no se puede: primero hay que activarlos.
+
 ## La ficha del cliente
 
 Se abre con doble clic en la lista, con **Ver ficha**, con Ctrl+K o con F4 en Recepción. Arriba muestra el nombre, el código, la vigencia y un aviso si tiene saldo pendiente. Tiene estas pestañas:
@@ -118,5 +122,5 @@ Los clientes **nunca se borran**: así se conserva su historial de pagos y asist
 | **Ctrl+N** | Nuevo cliente. |
 | **Ctrl+F** | Ir al buscador. |
 | **Ctrl+K** | Búsqueda rápida desde cualquier pantalla. |
-| **Ctrl+R** | En la ficha: renovar membresía. |
+| **Ctrl+R** | En la lista o en la ficha: renovar la membresía del cliente (pide la clave de un administrador). |
 | **F1** | Esta ayuda. |
