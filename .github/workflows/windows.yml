@@ -61,6 +61,12 @@ jobs:
           pip install -e .
           $version = python -c "import gimnasio; print(gimnasio.__version__)"
           "VERSION=$version" >> $env:GITHUB_ENV
+          # Fecha (hora de Colombia) y commit: se ven junto a la versión en el programa
+          # y en el nombre del artifact, para no confundir un instalador viejo con uno nuevo.
+          $bogota = [System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'SA Pacific Standard Time')
+          $commit = "${{ github.sha }}".Substring(0, 7)
+          "$($bogota.ToString('dd/MM/yyyy')) · $commit" | Set-Content -Encoding utf8NoBOM src\gimnasio\compilacion.txt
+          "COMPILACION=$($bogota.ToString('yyyy-MM-dd'))-$commit" >> $env:GITHUB_ENV
 
       - name: Manual en PDF
         env:
@@ -133,7 +139,7 @@ jobs:
       - name: Guardar el instalador
         uses: actions/upload-artifact@v4
         with:
-          name: Enforma-Instalador-${{ env.VERSION }}
+          name: Enforma-Instalador-${{ env.VERSION }}-${{ env.COMPILACION }}
           path: dist/Enforma-Instalador-*.exe
           retention-days: 90
 

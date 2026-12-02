@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from gimnasio import __version__
+from gimnasio.version import version_visible
 from gimnasio.config import carpeta_datos, ruta_base_datos
 from gimnasio.registro import (
     cerrar_registro, configurar_registro, instalar_manejador_errores, registrar_arranque, registro,
@@ -99,7 +100,7 @@ def main(argumentos: list[str] | None = None) -> int:
         registro.info("Enforma ya estaba abierto: se trae su ventana al frente.")
         return 0
 
-    registrar_arranque(__version__, empaquetado(), datos)
+    registrar_arranque(version_visible(), empaquetado(), datos)
     instalar_manejador_errores(_avisar_error)
     try:
         actualizar_esquema()

@@ -18,7 +18,7 @@ import traceback
 from collections.abc import Callable
 from pathlib import Path
 
-from gimnasio import __version__
+from gimnasio.version import version_visible
 
 CLAVE_USUARIO = "Prueba-Humo-2026"
 CLAVE_COPIAS = "copias-Prueba-Humo-2026"
@@ -143,7 +143,7 @@ def ejecutar(reporte: Path | None = None) -> int:
         if "motor" in estado:
             estado["motor"].dispose()
 
-    texto = "\n".join([f"Prueba de humo de Enforma {__version__}", *resultados,
+    texto = "\n".join([f"Prueba de humo de Enforma {version_visible()}", *resultados,
                        "RESULTADO: " + ("OK" if not fallas else f"{fallas} FALLAS")])
     if reporte:
         Path(reporte).write_text(texto + "\n", encoding="utf-8")

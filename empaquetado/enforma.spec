@@ -33,6 +33,9 @@ datos = [
     (str(SRC / "gimnasio" / "recursos" / "*.ico"), "gimnasio/recursos"),
     (str(SRC / "gimnasio" / "recursos" / "*.png"), "gimnasio/recursos"),
 ]
+# Fecha y commit de la construcción (lo escribe el workflow o construir.bat antes de PyInstaller).
+if (SRC / "gimnasio" / "compilacion.txt").exists():
+    datos.append((str(SRC / "gimnasio" / "compilacion.txt"), "gimnasio"))
 datos += collect_data_files("tzdata")      # zona horaria America/Bogota en Windows
 datos += collect_data_files("reportlab")   # fuentes de los PDF
 datos += collect_data_files("alembic")     # plantillas de Alembic
