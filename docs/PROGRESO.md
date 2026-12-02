@@ -1,5 +1,24 @@
 # Progreso
 
+## Plan Mensual por defecto ✅ (02/12/2026)
+
+### Qué pidió el dueño
+- La mayoría de clientes inactivos aparecían con el plan **Año**. El plan por defecto para todos debe ser **Mensual**; otro plan solo se elige a mano.
+
+### Causa
+- Cuando el cliente no tenía un plan vendible (clientes nuevos o importados, cuyo plan «Programa anterior» no se vende), la lista quedaba en su primer elemento: en **Cambiar vigencia** la lista está en orden alfabético (primero «Año») y en **Renovar** por duración (primero «Semana»).
+
+### Qué se hizo
+- `servicios/planes.plan_predeterminado`: el plan activo llamado Mensual/Mes/Mensualidad (si no hay, uno activo de 30 días).
+- `pagos.proponer_membresia`: último plan del cliente si sigue activo; si no, Mensual. Cubre Renovar, Pagar mensualidad e inscripción con mensualidad.
+- `DialogoVigencia` (Cambiar vigencia) deja escogido Mensual (`clientes.plan_predeterminado`).
+- Migración **0012** (solo datos): las membresías con plan Año creadas por Cambiar vigencia (precio $0, nota «Vigencia asignada por el administrador», sin pagos) pasan a Mensual. Fechas iguales; las pagadas no se tocan; una línea en la auditoría con los códigos. La copia de seguridad cifrada se hace al cerrar la versión anterior antes de instalar.
+- Ayuda de Clientes y Pagos actualizada. Pruebas: `tests/test_plan_predeterminado.py`.
+- Versión **1.1.3**.
+
+### Pendiente
+- Si quedan clientes con Año que sí pagaron ese plan, se dejan como están (no se puede saber si fue a propósito).
+
 ## Renovar siempre con clave de administrador, también desde la lista de Clientes ✅ (02/12/2026)
 
 ### Qué pidió el dueño
@@ -18,7 +37,7 @@
 - La pestaña **Asistencia → Registrar ingreso** usa la misma tarjeta de Recepción, así que Renovar (F2) también pide la clave ahí (con prueba).
 - La inscripción no cambia (ya pedía su clave). Ayuda actualizada (Recepción, Clientes, Pagos).
 - Pruebas: `tests/test_renovar_con_clave.py`.
-- Versión **1.1.2** (la 1.1.1 la usa el cambio del plan mensual por defecto).
+- Versión **1.1.2**.
 
 
 ## Instalador: versión 1.1.0 visible y aviso de instalador viejo ✅ (02/12/2026)

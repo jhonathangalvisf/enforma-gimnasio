@@ -96,7 +96,7 @@ Cada cambio queda en la auditoría con el valor anterior y el nuevo.
 Para dar días de cortesía, corregir una fecha o asignar una vigencia a un cliente en especial, pulse **Cambiar vigencia…** en la ficha:
 
 1. Escriba la nueva fecha de vencimiento (dd/mm/aaaa). Puede alargarla o acortarla, pero no antes del inicio de la membresía (para quitarla, anúlela desde [Pagos](tema:pagos)).
-2. Si el cliente no tiene ninguna membresía, elija también el plan: se crea una membresía sin cobro.
+2. Si el cliente no tiene ninguna membresía, se pide también el plan: ya viene elegido **Mensual**; cámbielo solo si el cliente tiene otro plan. Se crea una membresía sin cobro.
 3. Escriba el motivo (obligatorio) y pulse **Guardar**.
 
 El cambio no genera pagos y queda en la auditoría con la fecha anterior, la nueva y el motivo.

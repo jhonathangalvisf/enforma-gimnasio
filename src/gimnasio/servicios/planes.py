@@ -34,6 +34,23 @@ PLANES_EJEMPLO: tuple[tuple[str, int], ...] = (
 PRECIO_PREDETERMINADO = 1
 # Plan de las membresías traídas del programa anterior (no se vende).
 PLAN_PROGRAMA_ANTERIOR = "Programa anterior"
+# Plan que queda escogido cuando el cliente no tiene otro elegido (decisión del gimnasio,
+# 02/12/2026): Mensual. Cambiar de plan se hace siempre a mano.
+NOMBRES_PLAN_PREDETERMINADO = ("mensual", "mes", "mensualidad")
+DIAS_PLAN_PREDETERMINADO = 30
+
+
+def plan_predeterminado(sesion: Session) -> Plan | None:
+    """El plan Mensual activo (por nombre; si no hay, uno activo de 30 días), o None."""
+    activos = [p for p in sesion.scalars(select(Plan).where(Plan.activo.is_(True)).order_by(Plan.id))
+               if normalizar(p.nombre) != normalizar(PLAN_PROGRAMA_ANTERIOR)]
+    for plan in activos:
+        if normalizar(plan.nombre).strip() in NOMBRES_PLAN_PREDETERMINADO:
+            return plan
+    for plan in activos:
+        if plan.duracion_dias == DIAS_PLAN_PREDETERMINADO:
+            return plan
+    return None
 
 
 @dataclass(frozen=True)

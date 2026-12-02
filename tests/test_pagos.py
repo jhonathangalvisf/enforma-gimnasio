@@ -149,7 +149,7 @@ def test_renovar_tras_membresia_del_programa_anterior_encadena(servicios, admin,
                         creado_por=admin.id, creado_en=datetime.now(timezone.utc)))
         s.commit()
     propuesta = servicios.pagos.proponer_membresia(admin, cliente)
-    assert propuesta.plan_id is None  # el plan del programa anterior no se vende
+    assert propuesta.plan_id == mensual.id  # el plan del programa anterior no se vende: Mensual
     assert propuesta.fecha_inicio == hoy + timedelta(23)
     m = servicios.pagos.registrar_membresia(admin, cliente, mensual.id,
                                             fecha_inicio=propuesta.fecha_inicio,
