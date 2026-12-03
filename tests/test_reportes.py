@@ -157,7 +157,7 @@ def test_vencidos_con_dias_y_saldo(servicios, admin, escenario):
     rep = servicios.reportes.generar(admin, "clientes_vencidos", P(dias=0))
     assert sorted(_columna(rep, "Cliente")) == ["Beatriz Prueba", "Carla Prueba"]
     fila_b = next(f for f in rep.filas if f[1] == "Beatriz Prueba")
-    assert fila_b[rep.encabezados.index("Días vencido")] == 27
+    assert fila_b[rep.encabezados.index("Días vencido")] == 26  # 01/10 → 31/10
     assert fila_b[rep.encabezados.index("Saldo")] == 70_000
     # Filtros: sexo y "vencidos en los últimos N días".
     assert _columna(servicios.reportes.generar(

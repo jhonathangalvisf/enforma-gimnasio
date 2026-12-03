@@ -25,7 +25,7 @@ class Plan(Base):
 
 
 class Membresia(Base):
-    """fecha_fin = fecha_inicio + duracion_dias - 1 (inclusive, RN-03).
+    """fecha_fin inclusiva según RN-03 (mes calendario para planes de 30 días o múltiplos).
 
     No se borra: se anula (solo el admin) con motivo, usuario y fecha.
     """

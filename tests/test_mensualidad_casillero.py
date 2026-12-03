@@ -3,7 +3,7 @@ Solo casillero: su propio recibo con el siguiente consecutivo."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -90,7 +90,7 @@ def test_renovar_casillero_con_la_mensualidad(servicios, recepcion, admin, plan,
         casillero=CasilleroEnRecibo(monto=20_000, asignacion_id=asignado.asignacion_id, dias=30))
     assert r.recibo == "R-000002"
     assert r.casillero.vence_anterior == HOY + timedelta(days=9)
-    assert r.casillero.vence == HOY + timedelta(days=39)
+    assert r.casillero.vence == date(2027, 1, 5)  # del 06/12 al 05/01: un mes
     assert [p[:2] for p in pagos(fabrica)] == [(1, "casillero"), (2, "membresia"),
                                                (2, "casillero")]
 

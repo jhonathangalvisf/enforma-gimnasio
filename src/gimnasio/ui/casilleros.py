@@ -101,9 +101,9 @@ class _CamposPeriodo(QWidget):
         return leer_fecha(self.inicio)
 
     def _calcular(self) -> None:
-        from datetime import timedelta
+        from gimnasio.servicios.pagos import calcular_fecha_fin
 
-        self.vence.setText(fecha(self.leer_inicio() + timedelta(days=self.dias.value() - 1)))
+        self.vence.setText(fecha(calcular_fecha_fin(self.leer_inicio(), self.dias.value())))
 
     def datos_pago(self):
         return self.pago.datos() if self.cobrar.isChecked() else None

@@ -42,7 +42,7 @@ from gimnasio.servicios.clientes import NOMBRES_VIGENCIA, SEXOS, Vigencia, calcu
 from gimnasio.servicios.configuracion import ServicioConfiguracion
 from gimnasio.servicios.errores import ErrorValidacion
 from gimnasio.servicios.pagos import (
-    DatosPago, MembresiaRegistrada, PagoRegistrado, ServicioPagos,
+    DatosPago, MembresiaRegistrada, PagoRegistrado, ServicioPagos, calcular_fecha_fin,
 )
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, exigir
 from gimnasio.servicios.sesion import Reloj, usuario_vigente
@@ -515,7 +515,7 @@ class ServicioCasilleros:
                 vence_actual = asignacion.fecha_vencimiento
                 if vence_actual is not None and vence_actual >= hoy:
                     inicio = vence_actual + timedelta(days=1)
-        return Propuesta(inicio, dias, inicio + timedelta(days=dias - 1), precio, vence_actual)
+        return Propuesta(inicio, dias, calcular_fecha_fin(inicio, dias), precio, vence_actual)
 
     def asignar(
         self, actual: UsuarioActual, casillero_id: int, cliente_id: int, *,
@@ -550,7 +550,7 @@ class ServicioCasilleros:
         casillero = self._casillero(sesion, casillero_id)
         cliente = self._cliente(sesion, cliente_id)
         self._validar_asignacion(sesion, casillero, cliente)
-        vence = inicio + timedelta(days=dias - 1)
+        vence = calcular_fecha_fin(inicio, dias)
         asignacion = CasilleroAsignacion(
             casillero_id=casillero.id, cliente_id=cliente.id, fecha_asignacion=ahora,
             fecha_vencimiento=vence, asignado_por=actual.id,
@@ -618,7 +618,7 @@ class ServicioCasilleros:
             fecha_inicio = (anterior + timedelta(days=1)
                             if anterior is not None and anterior >= hoy else hoy)
         inicio, dias = self._periodo(sesion, fecha_inicio, dias, renovacion=True)
-        vence = inicio + timedelta(days=dias - 1)
+        vence = calcular_fecha_fin(inicio, dias)
         anterior = asignacion.fecha_vencimiento
         if anterior is not None and vence <= anterior:
             raise ErrorValidacion(

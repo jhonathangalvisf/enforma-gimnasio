@@ -1,5 +1,21 @@
 # Progreso
 
+## Mensualidad por mes calendario ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- La mensualidad sumaba 30 días: quien pagaba el 03/12 vencía el 01/01 y perdía un día en los meses de 31. Debe vencer un día antes del mismo día del mes siguiente (03/12 → 02/01).
+
+### Qué se hizo
+- `servicios.pagos.calcular_fecha_fin`: los planes de **30 días o múltiplos** (60, 90, 180, 360) y el de **365/366** se cuentan en **meses calendario** (`meses_de_duracion`, `sumar_meses`). Si el día no existe en el mes de llegada (31/01, 30/01, 29/02), vence el **último día de ese mes**. Los demás planes (Semana 7, Quincena 15, Día 1…) siguen por días.
+- Casilleros: el mismo cálculo (al asignar, renovar, mensualidad + casillero y la vista previa de la pantalla), porque el casillero por defecto cubre 30 días.
+- La vista previa de la membresía y del casillero muestra la nueva fecha antes de guardar.
+- Pruebas: `tests/test_pagos.py` (caso 03/12 → 02/01, meses de 30 y 31, febrero normal y bisiesto, 31/01, trimestre, semestre, año y renovaciones seguidas). Se ajustaron las pruebas que esperaban 30 días exactos.
+- Ayuda (Pagos y Casilleros) y RN-03 de la especificación actualizadas. Versión **1.1.7**.
+
+### Decisiones
+- Sin migración: las membresías y casilleros ya registrados conservan su fecha de vencimiento; el cambio aplica a los pagos nuevos.
+- Una renovación por adelantado empieza el día siguiente al vencimiento y cubre otro mes (02/01 → del 03/01 al 02/02).
+
 ## Asignar casillero por código desde Casilleros ✅ (03/12/2026)
 
 ### Qué pidió el dueño

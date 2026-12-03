@@ -215,7 +215,7 @@ def test_renovar_al_dia_sigue_desde_el_vencimiento(cas, servicios, recepcion, ad
     p = cas.proponer(recepcion, r.asignacion_id)
     assert p.inicio == date(2026, 12, 26) and p.vence_actual == date(2026, 12, 25)
     ren = cas.renovar(recepcion, r.asignacion_id, dias=30, pago=DatosPago(20_000, "efectivo"))
-    assert ren.vence_anterior == date(2026, 12, 25) and ren.vence == date(2027, 1, 24)
+    assert ren.vence_anterior == date(2026, 12, 25) and ren.vence == date(2027, 1, 25)
     assert auditorias(fabrica, "casillero_renovado")[0]["vence_antes"] == "25/12/2026"
 
 
@@ -225,7 +225,7 @@ def test_renovar_vencido_empieza_hoy(cas, servicios, admin, catalogo, reloj):
     reloj.avanzar(days=20)  # 16/12/2026
     assert cas.de_cliente(admin, c.id).vigencia == VigenciaCasillero.VENCIDO
     ren = cas.renovar(admin, r.asignacion_id, dias=30)
-    assert ren.vence == date(2026, 12, 16) + timedelta(days=29)
+    assert ren.vence == date(2027, 1, 15)  # un mes desde el 16/12
 
 
 def test_renovar_no_puede_acortar(cas, servicios, admin, catalogo):
@@ -302,7 +302,7 @@ def ocupados(cas, servicios, admin, catalogo, reloj):
     laura = cliente(servicios, admin, 1, sexo="F", nombres="Laura")
     pedro = cliente(servicios, admin, 2, sexo="M", nombres="Pedro")
     sofia = cliente(servicios, admin, 3, sexo="F", nombres="Sofía")
-    cas.asignar(admin, catalogo["004"], laura.id, fecha_inicio=HOY - timedelta(days=49), dias=30)
+    cas.asignar(admin, catalogo["004"], laura.id, fecha_inicio=HOY - timedelta(days=50), dias=30)
     cas.asignar(admin, catalogo["001"], pedro.id, dias=30)
     cas.asignar(admin, catalogo["M-1"], sofia.id, dias=3)
     return laura, pedro, sofia

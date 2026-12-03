@@ -25,7 +25,8 @@ Si quien trabaja es administrador, no se le pide nada.
 
 - Un **plan** es lo que se vende: por ejemplo Mensual (30 días), Quincenal (15), Trimestral (90) o Día (1). El administrador los crea y les pone precio en [Configuración](tema:configuracion) → Planes.
 - Una **membresía** es un plan vendido a un cliente, con fecha de inicio y de vencimiento.
-- El vencimiento se calcula solo: **inicio + días del plan − 1**. Por ejemplo, un plan de 30 días que empieza el 01/03/2026 vence el 30/03/2026, y el cliente puede entrar hasta ese día inclusive.
+- El vencimiento se calcula solo. Los planes de **30 días** (y sus múltiplos: 60, 90, 180, 360) y el de **365** duran **meses completos del calendario**: vencen el día anterior al mismo día del mes siguiente. Por ejemplo, si paga el 03/12/2026 vence el 02/01/2027, sin importar si el mes tiene 30 o 31 días. Si ese día no existe (paga el 31/01), vence el último día del mes (28/02, o 29/02 en año bisiesto).
+- Los demás planes (Semana, Quincena, Día…) se cuentan por días: **inicio + días del plan − 1**. El cliente puede entrar hasta el día de vencimiento inclusive.
 
 ## Vender o renovar una membresía
 
