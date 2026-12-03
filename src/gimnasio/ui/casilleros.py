@@ -218,6 +218,211 @@ class DialogoAsignarCasillero(_DialogoConRecibo):
         self.accept()
 
 
+ESTILO_CAMPO_GRANDE = "font-size: 18pt; padding: 6px 10px;"
+ESTILO_BOTON_GRANDE = "font-size: 14pt; padding: 10px 22px;"
+ESTILO_DATO_GRANDE = "font-size: 13pt;"
+COLOR_BIEN, COLOR_MAL = "#1e7a3c", "#b3261e"
+
+
+class DialogoAsignarPorCodigo(_DialogoConRecibo):
+    """Asignar un casillero desde la pantalla de Casilleros escribiendo el código del
+    cliente (o pasando su carnet por el lector) y el número del casillero elegido a mano.
+    Cobra el casillero con su recibo, sin exigir que pague la mensualidad. Avisa antes de
+    guardar si el casillero no existe, está ocupado, en mantenimiento o es de la otra zona."""
+
+    def __init__(self, servicios: Servicios, actual: UsuarioActual, *, numero: str = "",
+                 padre: QWidget | None = None):
+        super().__init__("Asignar casillero por código",
+                         "Escriba el código del cliente y el número del casillero.", padre)
+        self.setMinimumWidth(660)
+        self._servicios, self._actual = servicios, actual
+        self.cliente = None  # FilaCliente elegido
+        self.casillero: FilaCasillero | None = None
+        self.resultado: AsignacionRegistrada | None = None
+
+        self.campo_codigo = QLineEdit()
+        self.campo_codigo.setPlaceholderText("Código del cliente + Enter")
+        self.campo_codigo.setStyleSheet(ESTILO_CAMPO_GRANDE)
+        self.boton_buscar = boton("Buscar")
+        self.boton_buscar.setStyleSheet(ESTILO_BOTON_GRANDE)
+        fila = QHBoxLayout()
+        fila.addWidget(self.campo_codigo, 1)
+        fila.addWidget(self.boton_buscar)
+        self.formulario.addRow(etiqueta("Código del cliente", "textoFuerte"), fila)
+        self.dato_cliente = etiqueta("Ningún cliente elegido.", "textoSuave")
+        self.dato_cliente.setWordWrap(True)
+        self.dato_cliente.setStyleSheet(ESTILO_DATO_GRANDE)
+        self.formulario.addRow("", self.dato_cliente)
+
+        self.campo_numero = QLineEdit(numero)
+        self.campo_numero.setPlaceholderText("Número, ej.: 15")
+        self.campo_numero.setMaxLength(10)
+        self.campo_numero.setStyleSheet(ESTILO_CAMPO_GRANDE)
+        self.formulario.addRow(etiqueta("Número del casillero", "textoFuerte"),
+                               self.campo_numero)
+        self.dato_casillero = etiqueta("", "textoSuave")
+        self.dato_casillero.setWordWrap(True)
+        self.dato_casillero.setStyleSheet(ESTILO_DATO_GRANDE)
+        self.formulario.addRow("", self.dato_casillero)
+        self.libres_zona = etiqueta("", "textoSuave")
+        self.libres_zona.setWordWrap(True)
+        self.formulario.addRow("", self.libres_zona)
+
+        self.periodo = _CamposPeriodo(servicios, actual, servicios.casilleros.proponer(actual))
+        self._capa.insertWidget(self._capa.indexOf(self.error), self.periodo)
+        self._agregar_casilla_recibo()
+        cancelar = boton("Cancelar")
+        self.boton_guardar = boton("Asignar y cobrar", principal=True)
+        for b in (cancelar, self.boton_guardar):
+            b.setStyleSheet(ESTILO_BOTON_GRANDE)
+            self._botones.addWidget(b)
+        self.boton_guardar.setDefault(False)
+        self.boton_guardar.setAutoDefault(False)
+        cancelar.setAutoDefault(False)
+        self.boton_buscar.setAutoDefault(False)
+        cancelar.clicked.connect(self.reject)
+        self.boton_guardar.clicked.connect(self.guardar)
+        self.boton_buscar.clicked.connect(lambda: self.buscar_cliente())
+        self.campo_codigo.returnPressed.connect(self._enter_en_codigo)
+        self.campo_numero.textChanged.connect(lambda _: self.revisar_casillero())
+        self.campo_numero.returnPressed.connect(self.revisar_casillero)
+        self.periodo.cobrar.toggled.connect(self._texto_boton)
+        self._texto_boton()
+        self.revisar_casillero()
+        self.campo_codigo.setFocus()
+
+    def _texto_boton(self) -> None:
+        self.boton_guardar.setText(
+            "Asignar y cobrar" if self.periodo.cobrar.isChecked() else "Asignar casillero")
+
+    def _enter_en_codigo(self) -> None:
+        if self.buscar_cliente() is not None:
+            self.campo_numero.setFocus()
+            self.campo_numero.selectAll()
+
+    def buscar_cliente(self, elegir: Callable | None = None) -> int | None:
+        """Busca por código (también documento, nombre o teléfono). Si hay varios, deja
+        elegir. Devuelve el id del cliente o None."""
+        from gimnasio.ui.clientes import DialogoElegirCliente
+
+        texto = self.campo_codigo.text().strip()
+        if not texto:
+            self.mostrar_error("Escriba el código del cliente.")
+            return None
+        try:
+            filas = self._servicios.clientes.buscar_rapido(self._actual, texto)
+        except ErrorNegocio as e:
+            self.mostrar_error(str(e))
+            return None
+        if not filas:
+            self._poner_cliente(None)
+            self.mostrar_error(f"No se encontró ningún cliente con el código «{texto}».")
+            return None
+        fila = filas[0]
+        if len(filas) > 1:
+            dialogo = DialogoElegirCliente(filas, texto, padre=self, texto_boton="Elegir")
+            if not (elegir or dialogo.exec)():
+                return None
+            fila = next(f for f in filas if f.id == dialogo.cliente_id)
+        self.error.hide()
+        self._poner_cliente(fila)
+        return fila.id
+
+    def _poner_cliente(self, fila) -> None:
+        self.cliente = fila
+        self.libres_zona.setText("")
+        if fila is None:
+            self.dato_cliente.setText("Ningún cliente elegido.")
+            self.dato_cliente.setStyleSheet(ESTILO_DATO_GRANDE)
+            self.revisar_casillero()
+            return
+        texto = (f"<b>{fila.codigo} · {fila.nombre_completo}</b> · "
+                 f"{SEXOS.get(fila.sexo, fila.sexo)}")
+        color = COLOR_BIEN
+        if fila.estado != "activo":
+            texto += "<br>El cliente está inactivo: actívelo antes de asignarle casillero."
+            color = COLOR_MAL
+        else:
+            actual_cas = self._servicios.casilleros.de_cliente(self._actual, fila.id)
+            if actual_cas is not None:
+                texto += (f"<br>Ya tiene el casillero {actual_cas.numero}. Para darle otro, "
+                          "use «Cambiar de casillero…» o libere el que tiene.")
+                color = COLOR_MAL
+            else:
+                libres = self._servicios.casilleros.libres(self._actual, fila.sexo)
+                if libres:
+                    muestra = ", ".join(n for _, n, _ in libres[:12])
+                    mas = f" y {len(libres) - 12} más" if len(libres) > 12 else ""
+                    self.libres_zona.setText(f"Libres de su zona: {muestra}{mas}.")
+                else:
+                    self.libres_zona.setText("No hay casilleros libres de su zona.")
+        self.dato_cliente.setText(texto)
+        self.dato_cliente.setStyleSheet(f"{ESTILO_DATO_GRANDE} color: {color};")
+        self.revisar_casillero()
+
+    def revisar_casillero(self) -> bool:
+        """Muestra la zona y si el casillero sirve para el cliente. True si se puede."""
+        texto = self.campo_numero.text().strip()
+        self.casillero = None
+        if not texto:
+            self._aviso_casillero("", None)
+            return False
+        try:
+            f = self._servicios.casilleros.por_numero(self._actual, texto)
+        except ErrorNegocio as e:
+            self._aviso_casillero(str(e), False)
+            return False
+        if f is None:
+            self._aviso_casillero(f"No existe el casillero {texto}.", False)
+            return False
+        self.casillero = f
+        zona = ZONAS.get(f.zona, f.zona).lower()
+        base = f"Casillero {f.numero} · zona {zona}"
+        if f.ocupado:
+            self._aviso_casillero(f"{base}: ocupado por {f.codigo} · {f.cliente}.", False)
+            return False
+        if f.estado == "mantenimiento":
+            self._aviso_casillero(f"{base}: está en mantenimiento.", False)
+            return False
+        if self.cliente is not None:
+            from gimnasio.servicios.casilleros import zona_permitida
+
+            if not zona_permitida(f.zona, self.cliente.sexo):
+                self._aviso_casillero(
+                    f"⚠ Fuera de zona: el {f.numero} es de {zona}. Elija uno de su zona.",
+                    False)
+                return False
+        self._aviso_casillero(f"{base}: libre ✔", True)
+        return True
+
+    def _aviso_casillero(self, texto: str, bien: bool | None) -> None:
+        self.dato_casillero.setText(texto)
+        color = "" if bien is None else f" color: {COLOR_BIEN if bien else COLOR_MAL};"
+        self.dato_casillero.setStyleSheet(f"{ESTILO_DATO_GRANDE}{color} font-weight: 600;")
+
+    def guardar(self) -> None:
+        try:
+            if self.cliente is None:
+                raise ErrorValidacion("Escriba el código del cliente y presione Enter.")
+            if not self.revisar_casillero():
+                raise ErrorValidacion(self.dato_casillero.text()
+                                      or "Escriba el número del casillero.")
+            pago = self.periodo.datos_pago()
+            if pago is not None and not asegurar_autorizacion(self, PARA_PAGO):
+                return
+            self.resultado = self._servicios.casilleros.asignar(
+                self._actual, self.casillero.casillero_id, self.cliente.id,
+                fecha_inicio=self.periodo.leer_inicio(), dias=self.periodo.dias.value(),
+                pago=pago, autorizacion=self._autorizacion if pago is not None else None,
+            )
+        except ErrorNegocio as e:
+            olvidar_autorizacion_si_falla(self, e)
+            self.mostrar_error(str(e))
+            return
+        self._recibo(self._servicios, self._actual, self.resultado.pago)
+        self.accept()
+
+
 class DialogoRenovarCasillero(_DialogoConRecibo):
     def __init__(self, servicios: Servicios, actual: UsuarioActual, asignacion_id: int,
                  numero: str, nombre_cliente: str = "", padre: QWidget | None = None):
@@ -548,8 +753,20 @@ class PestanaCasilleros(QWidget, _Exportador):
         filtros.addStretch()
         capa.addLayout(filtros)
 
+        # Botón grande para asignar sin buscar el casillero en la lista: se escribe el
+        # código del cliente y el número del casillero.
+        self.boton_por_codigo = boton("Asignar casillero por código del cliente…",
+                                      principal=True)
+        self.boton_por_codigo.setStyleSheet(ESTILO_BOTON_GRANDE)
+        self.boton_por_codigo.setToolTip("Escriba el código del cliente y el número del "
+                                         "casillero; cobra el casillero e imprime el recibo.")
+        fila_codigo = QHBoxLayout()
+        fila_codigo.addWidget(self.boton_por_codigo)
+        fila_codigo.addStretch()
+        capa.insertLayout(1, fila_codigo)
+
         acciones = QHBoxLayout()
-        self.boton_asignar = boton("Asignar…", principal=True)
+        self.boton_asignar = boton("Asignar…")
         self.boton_renovar = boton("Renovar…")
         self.boton_cambiar = boton("Cambiar de casillero…")
         self.boton_liberar = boton("Liberar…")
@@ -593,6 +810,7 @@ class PestanaCasilleros(QWidget, _Exportador):
         self.tabla.itemDoubleClicked.connect(lambda _: self.accion_principal())
         self.tabla.itemSelectionChanged.connect(self._habilitar)
         self.boton_asignar.clicked.connect(self.asignar)
+        self.boton_por_codigo.clicked.connect(self.asignar_por_codigo)
         self.boton_renovar.clicked.connect(self.renovar)
         self.boton_cambiar.clicked.connect(self.cambiar)
         self.boton_liberar.clicked.connect(self.liberar)
@@ -679,6 +897,7 @@ class PestanaCasilleros(QWidget, _Exportador):
         libre = bool(f and not f.ocupado and f.estado != "mantenimiento")
         a = self._actual
         self.boton_asignar.setEnabled(libre and a.puede(Permiso.ASIGNAR_CASILLERO))
+        self.boton_por_codigo.setEnabled(a.puede(Permiso.ASIGNAR_CASILLERO))
         self.boton_renovar.setEnabled(ocupado and a.puede(Permiso.ASIGNAR_CASILLERO))
         self.boton_cambiar.setEnabled(ocupado and a.puede(Permiso.ASIGNAR_CASILLERO))
         self.boton_liberar.setEnabled(ocupado and a.puede(Permiso.LIBERAR_CASILLERO))
@@ -718,6 +937,21 @@ class PestanaCasilleros(QWidget, _Exportador):
                                           zona=f.zona, padre=self)
         dialogo.abrir = self.abrir
         return self._tras(dialogo, f.numero)
+
+    def asignar_por_codigo(self) -> bool:
+        """Asignar escribiendo el código del cliente. Si hay un casillero libre
+        seleccionado en la lista, viene ya escrito."""
+        f = self.seleccionado()
+        numero = f.numero if f and not f.ocupado and f.estado != "mantenimiento" else ""
+        dialogo = DialogoAsignarPorCodigo(self._servicios, self._actual, numero=numero,
+                                          padre=self)
+        dialogo.abrir = self.abrir
+        if not self.ejecutar(dialogo):
+            return False
+        self.actualizar()
+        if dialogo.resultado is not None and dialogo.casillero is not None:
+            self.seleccionar(dialogo.casillero.numero)
+        return True
 
     def renovar(self) -> bool:
         f = self.seleccionado()

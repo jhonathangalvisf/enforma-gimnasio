@@ -1,5 +1,20 @@
 # Progreso
 
+## Asignar casillero por código desde Casilleros ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- Asignar un casillero a un cliente escribiendo su **código** desde la pestaña Casilleros, y que genere el **recibo** como cualquier otro pago.
+
+### Qué había
+- Ya se podía: seleccionar un casillero libre en la lista → **Asignar…** → escribir el código. Era poco visible (el botón se habilita solo con un casillero libre seleccionado).
+
+### Qué se hizo
+- Botón grande **Asignar casillero por código del cliente…** arriba de la lista (siempre habilitado con el permiso de asignar).
+- `ui/casilleros.DialogoAsignarPorCodigo`: campo grande para el código (Enter busca; si hay varios deja elegir), muestra nombre y sexo, si está inactivo o ya tiene casillero, y los libres de su zona. Campo grande para el número (15 = 015) con aviso inmediato: libre (verde), fuera de zona, ocupado, mantenimiento o inexistente (rojo). Cobra el casillero (sugerido $1) con recibo a la impresora; no exige mensualidad. Recepción pide la clave de administrador para cobrar, como siempre.
+- `servicios.casilleros.por_numero`: casillero por número con o sin ceros.
+- Pruebas: `tests/test_ui_casillero_por_codigo.py`. Ayuda de Casilleros actualizada.
+- Versión **1.1.6**, que incluye el recibo directo a la impresora (1.1.4) y el cambio de Invitados (1.1.5): un solo instalador.
+
 ## Invitados: pestaña de registro solo con el formulario ✅ (03/12/2026)
 
 ### Qué pidió el dueño
