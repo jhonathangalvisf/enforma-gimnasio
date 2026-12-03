@@ -29,6 +29,19 @@ Es la forma más rápida. No hace falta buscar el casillero en la lista ni que e
 
 Si antes seleccionó un casillero libre en la lista, el número ya viene escrito.
 
+## Cambiar de casillero por código del cliente
+
+Para el cliente que ya tiene casillero y, con el tiempo, quiere otro que esté libre:
+
+1. Pulse el botón grande **Cambiar casillero por código…**.
+2. Escriba el **código del cliente** (o pase el carnet por el lector) y presione **Enter**. Aparece el casillero que tiene ahora, hasta cuándo está pagado y los libres de su zona.
+3. Escriba el **número del casillero nuevo**. El sistema avisa en rojo si es el mismo que ya tiene, es de la otra zona, está ocupado, en mantenimiento o no existe; en verde si está libre.
+4. Pulse **Cambiar de casillero**.
+
+**No se cobra nada:** el casillero nuevo conserva la misma fecha de vencimiento y lo que el cliente ya pagó. El casillero anterior queda **libre** de inmediato y el cambio queda en el historial de los dos casilleros y en la auditoría.
+
+Si antes seleccionó en la lista el casillero del cliente, su código ya viene escrito; si seleccionó uno libre, ese número viene como casillero nuevo.
+
 ## Asignar un casillero desde la lista
 
 1. Seleccione un casillero disponible y pulse **Asignar…**.
