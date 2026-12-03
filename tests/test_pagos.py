@@ -226,7 +226,7 @@ def test_primera_membresia_inicia_hoy(servicios, recepcion, mensual, cliente):
 def test_renovacion_anticipada_inicia_al_dia_siguiente(servicios, recepcion, mensual, cliente):
     primera = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
     propuesta = servicios.pagos.proponer_membresia(recepcion, cliente)
-    assert propuesta.plan_id == mensual.id  # renovación rápida: el último plan
+    assert propuesta.plan_id == mensual.id  # renovación rápida: el plan Mensual
     assert propuesta.fecha_inicio == primera.fecha_fin + timedelta(days=1)
     assert propuesta.fecha_fin == date(2027, 1, 25)
     assert propuesta.fin_actual == primera.fecha_fin

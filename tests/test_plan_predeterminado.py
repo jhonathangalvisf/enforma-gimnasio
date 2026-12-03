@@ -1,5 +1,5 @@
-"""Plan Mensual por defecto (decisión del gimnasio, 02/12/2026): queda escogido cuando el
-cliente no tiene otro plan elegido; otro plan solo se elige a mano. La migración 0012
+"""Plan Mensual por defecto (decisión del gimnasio, 02/12/2026; desde el 03/12 para todos
+los clientes, aunque su último plan fuera otro): otro plan solo se elige a mano. La migración 0012
 pasa a Mensual las vigencias que quedaron con «Año» por el orden alfabético."""
 
 from __future__ import annotations
@@ -50,10 +50,21 @@ def test_cliente_nuevo_propone_mensual(servicios, admin, planes):
     assert propuesta.plan_id == planes["Mensual"]
 
 
-def test_conserva_el_plan_elegido_a_mano(servicios, admin, planes):
-    c = _cliente(servicios, admin)
-    servicios.pagos.registrar_membresia(admin, c, planes["Trimestre"], pago=DatosPago(1))
-    assert servicios.pagos.proponer_membresia(admin, c).plan_id == planes["Trimestre"]
+def test_siempre_propone_mensual_aunque_el_ultimo_plan_fuera_otro(servicios, admin, planes,
+                                                                  reloj):
+    """03/12/2026: Mensual sugerido para todos (al día, vencidos e inactivos), aunque
+    hayan pagado otro plan antes. Otro plan solo se elige a mano."""
+    al_dia, vencido, inactivo = (_cliente(servicios, admin, d) for d in ("11111", "22222", "33333"))
+    for c in (vencido, inactivo):
+        servicios.pagos.registrar_membresia(admin, c, planes["Año"], pago=DatosPago(1))
+    servicios.clientes.inactivar(admin, inactivo, "Retiro voluntario")
+    reloj.avanzar(days=400)  # el plan Año ya venció
+    servicios.pagos.registrar_membresia(admin, al_dia, planes["Trimestre"], pago=DatosPago(1))
+    for c in (al_dia, vencido, inactivo):
+        assert servicios.pagos.proponer_membresia(admin, c).plan_id == planes["Mensual"]
+    # Elegido a mano se respeta.
+    elegido = servicios.pagos.proponer_membresia(admin, vencido, planes["Trimestre"])
+    assert elegido.plan_id == planes["Trimestre"]
 
 
 def test_importado_del_programa_anterior_propone_mensual(servicios, admin, planes, motor):

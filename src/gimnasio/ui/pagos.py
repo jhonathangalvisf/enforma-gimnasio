@@ -136,12 +136,15 @@ class _CamposPago(QGroupBox):
         return DatosPago(self.monto.value(), self.metodo.currentData(), self.referencia.text())
 
 
+TITULO_CASILLERO_JUNTO = "Pagar también el casillero (en el mismo recibo)"
+
+
 class _CamposCasillero(QGroupBox):
     """Casillero cobrado junto con la mensualidad (mismo recibo). Si el cliente ya tiene
     uno, se renueva; si no, se elige a mano uno libre de su zona."""
 
     def __init__(self, servicios: Servicios, actual: UsuarioActual, cliente_id: int):
-        super().__init__("Pagar también el casillero (en el mismo recibo)")
+        super().__init__(TITULO_CASILLERO_JUNTO)
         from gimnasio.servicios.casilleros import ZONAS
 
         self.setCheckable(True)
@@ -206,7 +209,7 @@ class DialogoMembresia(_DialogoBase):
     def __init__(self, servicios: Servicios, actual: UsuarioActual, cliente_id: int,
                  nombre_cliente: str = "", padre: QWidget | None = None,
                  con_casillero: bool = False, titulo: str = "Renovar membresía",
-                 autorizacion: Autorizacion | None = None):
+                 autorizacion: Autorizacion | None = None, permite_solo_casillero: bool = True):
         super().__init__(titulo, nombre_cliente, padre)
         self.setMinimumWidth(640)
         self._servicios, self._actual, self._cliente_id = servicios, actual, cliente_id
@@ -257,10 +260,21 @@ class DialogoMembresia(_DialogoBase):
         self.abrir_recibo = QCheckBox("Imprimir el recibo al guardar")
         self.abrir_recibo.setChecked(True)
         self.casillero: _CamposCasillero | None = None
+        # Pagar solo el casillero (03/12/2026): el afiliado no viene este mes pero quiere
+        # dejar su casillero reservado. La vigencia de la membresía no cambia.
+        self.solo_casillero: QCheckBox | None = None
         widgets = [self.pago]
         if actual.puede(Permiso.ASIGNAR_CASILLERO):
             self.casillero = _CamposCasillero(servicios, actual, cliente_id)
             self.casillero.setChecked(con_casillero)
+            if permite_solo_casillero:
+                self.solo_casillero = QCheckBox(
+                    "Pagar SOLO el casillero (no paga mensualidad; su vigencia no cambia)")
+                self.solo_casillero.setObjectName("soloCasillero")
+                self.solo_casillero.setStyleSheet("font-weight: 600;")
+                self.solo_casillero.toggled.connect(self._al_cambiar_solo_casillero)
+                self.casillero.monto.valueChanged.connect(self._al_cambiar_precio)
+                widgets.insert(0, self.solo_casillero)
             widgets.append(self.casillero)
         for w in (*widgets, self.abrir_recibo):
             self._capa.insertWidget(self._capa.indexOf(self.error), w)
@@ -278,6 +292,27 @@ class DialogoMembresia(_DialogoBase):
 
     def plan_elegido(self):
         return self._planes.get(self.campo_plan.currentData())
+
+    def es_solo_casillero(self) -> bool:
+        return self.solo_casillero is not None and self.solo_casillero.isChecked()
+
+    def _al_cambiar_solo_casillero(self, solo: bool) -> None:
+        for campo in (self.campo_plan, self.campo_inicio, self.campo_motivo):
+            campo.setEnabled(not solo)
+        self.campo_precio.setEnabled(not solo and self._actual.puede(Permiso.APLICAR_DESCUENTOS))
+        # Sin casilla propia mientras se paga solo el casillero (siempre se cobra).
+        self.casillero.setCheckable(not solo)
+        self.casillero.setChecked(True)
+        self.pago.setTitle("Pago del casillero" if solo else "Pago completo")
+        self.casillero.setTitle("Casillero que se paga" if solo
+                                else TITULO_CASILLERO_JUNTO)
+        self.boton_guardar.setText("Pagar casillero" if solo else "Registrar")
+        if solo:
+            self.error.hide()
+            self.etiqueta_fin.setText("No cambia (solo se paga el casillero)")
+            self.pago.monto.setValue(self.casillero.monto.value())
+        else:
+            self._al_cambiar_plan()
 
     def _al_cambiar_plan(self) -> None:
         plan = self.plan_elegido()
@@ -300,6 +335,9 @@ class DialogoMembresia(_DialogoBase):
         )
 
     def _al_cambiar_precio(self) -> None:
+        if self.es_solo_casillero():
+            self.pago.monto.setValue(self.casillero.monto.value())
+            return
         plan = self.plan_elegido()
         distinto = bool(plan) and self.campo_precio.value() != plan.precio
         self.campo_motivo.setVisible(distinto)
@@ -307,6 +345,9 @@ class DialogoMembresia(_DialogoBase):
         self.pago.monto.setValue(self.campo_precio.value())  # se paga completo
 
     def guardar(self) -> None:
+        if self.es_solo_casillero():
+            self._guardar_solo_casillero()
+            return
         plan = self.plan_elegido()
         if plan is None:
             self.mostrar_error("Elija un plan." if self._planes else
@@ -340,6 +381,28 @@ class DialogoMembresia(_DialogoBase):
         if self.resultado.pago and self.abrir_recibo.isChecked():
             self.ruta_recibo = abrir_recibo(self, self._servicios, self._actual,
                                             self.resultado.pago.id, self.abrir, imprimir=True)
+        self.accept()
+
+    def _guardar_solo_casillero(self) -> None:
+        try:
+            casillero = self.casillero.datos()
+        except ErrorNegocio as e:
+            self.mostrar_error(str(e))
+            return
+        if not asegurar_autorizacion(self, PARA_PAGO):
+            return
+        try:
+            self.resultado_casillero = self._servicios.casilleros.solo_casillero(
+                self._actual, self._cliente_id, pago=self.pago.datos(), casillero=casillero,
+                autorizacion=self._autorizacion)
+        except ErrorNegocio as e:
+            olvidar_autorizacion_si_falla(self, e)
+            self.mostrar_error(str(e))
+            return
+        if self.resultado_casillero.pago and self.abrir_recibo.isChecked():
+            self.ruta_recibo = abrir_recibo(self, self._servicios, self._actual,
+                                            self.resultado_casillero.pago.id, self.abrir,
+                                            imprimir=True)
         self.accept()
 
 

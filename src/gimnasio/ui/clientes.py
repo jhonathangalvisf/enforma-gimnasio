@@ -572,7 +572,7 @@ class PantallaClientes(QWidget):
                                        f"{ficha.nombres} {ficha.apellidos}", padre=self,
                                        con_casillero=con_casillero,
                                        titulo="Inscripción: pagar mensualidad",
-                                       autorizacion=autorizacion)
+                                       autorizacion=autorizacion, permite_solo_casillero=False)
         except ErrorNegocio as e:
             mostrar_error(self, e)
             return None

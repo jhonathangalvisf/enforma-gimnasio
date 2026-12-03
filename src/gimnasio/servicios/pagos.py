@@ -375,19 +375,16 @@ class ServicioPagos:
     def proponer_membresia(
         self, actual: UsuarioActual, cliente_id: int, plan_id: int | None = None
     ) -> PropuestaMembresia:
-        """Renovación rápida: el último plan del cliente (si sigue activo; si no, el
-        plan Mensual), la fecha de
-        inicio según RN-04, la fecha de fin y el precio del plan."""
+        """Renovación rápida: siempre el plan Mensual (decisión del 03/12/2026: para todos
+        los clientes, al día, vencidos o inactivos, aunque su último plan fuera otro; el
+        plan solo cambia si se elige a mano), la fecha de inicio según RN-04, la fecha de
+        fin y el precio del plan."""
         exigir(actual, Permiso.REGISTRAR_PAGOS)
         with self._fabrica() as sesion:
             cliente = self._cliente(sesion, cliente_id)
             ultima = self._ultima_membresia(sesion, cliente.id)
             fin_actual = ultima.fecha_fin if ultima else None
-            if plan_id is None and ultima is not None:
-                plan_ultimo = sesion.get(Plan, ultima.plan_id)
-                if plan_ultimo and plan_ultimo.activo:
-                    plan_id = plan_ultimo.id
-            if plan_id is None:  # sin plan elegido antes: Mensual por defecto
+            if plan_id is None:  # Mensual por defecto
                 predeterminado = plan_predeterminado(sesion)
                 plan_id = predeterminado.id if predeterminado else None
             plan = sesion.get(Plan, plan_id) if plan_id else None

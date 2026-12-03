@@ -32,10 +32,11 @@ Si quien trabaja es administrador, no se le pide nada.
 
 1. Abra la ficha del cliente y vaya a la pestaña **Membresías** y pulse **Renovar membresía (Ctrl+R)**. También puede hacerlo desde la lista de [Clientes](tema:clientes): seleccione al cliente y pulse **Renovar membresía** (o clic derecho → Renovar membresía). Desde Recepción, con el cliente en la tarjeta, presione **Renovar ahora (F2)**.
 2. **Siempre se pide la clave de un administrador antes de abrir la ventana**, también si el programa está abierto con un usuario administrador. Si la clave no es correcta o pulsa Cancelar, no se abre nada. Esa misma clave sirve para el cobro: no se vuelve a pedir al registrar.
-3. Ya viene elegido el último plan del cliente; si no tiene uno (cliente nuevo o traído del programa anterior), viene **Mensual**. Cambie el plan a mano solo si el cliente quiere otro.
+3. Siempre viene elegido el plan **Mensual**, para todos los clientes (al día, vencidos o inactivos), aunque antes hayan pagado otro plan. Cambie el plan a mano solo si el cliente quiere otro.
 4. Revise la fecha en que **inicia**. Debajo aparece hasta cuándo **vence**.
 5. En **Pago completo** el **monto** ya trae el valor total del plan y no se puede cambiar (no se reciben abonos). Elija el **método** (efectivo, tarjeta o transferencia) y la **referencia** (obligatoria con tarjeta o transferencia: el número de aprobación o de la transacción).
 6. Si el cliente también paga el **casillero**, marque **Pagar también el casillero (en el mismo recibo)**: si ya tiene uno, se renueva; si no, elija a mano uno libre de su zona. Ponga los días y el valor.
+   - Si el cliente **no va a venir** este mes pero quiere dejar su casillero reservado, marque **Pagar SOLO el casillero**: el plan y las fechas de la mensualidad se apagan, se cobra solo el valor del casillero, sale su recibo y la vigencia de la membresía no cambia.
 7. Pulse **Registrar**. Si dejó marcada la casilla **Imprimir el recibo al guardar**, el recibo sale **directo en la impresora predeterminada** de Windows (no hay que abrir el PDF).
 
 ### Mensualidad y casillero en un solo recibo
@@ -64,6 +65,9 @@ Solo el administrador puede cambiar el **precio** del plan en una venta. Cuando 
 En la pestaña **Pagos** de la ficha, **Pagar mensualidad…** abre la renovación de la membresía (la vigencia se actualiza y sale en el recibo). **Otro concepto (no es mensualidad)…** sirve solo para cobros que no son membresía ni casillero (concepto "Otro"): **no cambia la vigencia**, y su recibo dice hasta qué día está al día el cliente.
 
 ### Pagar solo el casillero
+
+Desde la ventana de la mensualidad (Recepción **F2**, la lista de Clientes o la ficha): marque **Pagar SOLO el casillero**.
+
 
 En la pantalla **Pagos**, pulse **Pagar casillero…** y escriba el código, documento o nombre del cliente. Si no tiene casillero, elija **a mano** uno libre de su zona; si ya tiene uno, se renueva. Ponga los días y el valor y pulse el botón de guardar. Sale un recibo propio con el **siguiente número consecutivo**. También se puede hacer desde [Casilleros](tema:casilleros) o desde la pestaña Casillero de la ficha.
 

@@ -153,3 +153,28 @@ def test_anular_un_renglon_deja_el_otro(servicios, recepcion, admin, plan, libre
     assert datos.anulado and datos.monto == 140_000
     caja = servicios.pagos.cierre_caja(admin, HOY)
     assert caja.total == 0 and caja.anulados_cantidad == 2
+
+
+def test_solo_casillero_renueva_o_asigna_con_recibo_propio(servicios, recepcion, admin, plan,
+                                                          libres, fabrica):
+    """Pagar solo el casillero (sin mensualidad): recibo propio, la vigencia no cambia."""
+    c = cliente(servicios, admin)
+    with pytest.raises(ErrorValidacion, match="Elija el casillero"):
+        servicios.casilleros.solo_casillero(recepcion, c.id, pago=DatosPago(20_000),
+                                            casillero=CasilleroEnRecibo(monto=20_000))
+    nuevo = servicios.casilleros.solo_casillero(
+        recepcion, c.id, pago=DatosPago(20_000),
+        casillero=CasilleroEnRecibo(monto=20_000, casillero_id=libres["002"]))
+    assert nuevo.numero == "002" and nuevo.pago.monto == 20_000
+    renovado = servicios.casilleros.solo_casillero(
+        recepcion, c.id, pago=DatosPago(20_000, "tarjeta", "A1"),
+        casillero=CasilleroEnRecibo(monto=20_000, asignacion_id=nuevo.asignacion_id, dias=30))
+    assert renovado.vence_anterior == nuevo.vence and renovado.vence == date(2027, 1, 25)
+    assert [p[1] for p in pagos(fabrica)] == ["casillero", "casillero"]
+    with fabrica() as s:
+        assert s.scalars(select(Membresia)).all() == []
+    otro = cliente(servicios, admin, 2)
+    with pytest.raises(ErrorValidacion, match="no es de este cliente"):
+        servicios.casilleros.solo_casillero(
+            admin, otro.id, pago=DatosPago(20_000),
+            casillero=CasilleroEnRecibo(monto=20_000, asignacion_id=nuevo.asignacion_id))
