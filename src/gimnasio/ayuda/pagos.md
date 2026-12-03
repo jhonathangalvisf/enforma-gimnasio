@@ -35,7 +35,7 @@ Si quien trabaja es administrador, no se le pide nada.
 4. Revise la fecha en que **inicia**. Debajo aparece hasta cuándo **vence**.
 5. En **Pago completo** el **monto** ya trae el valor total del plan y no se puede cambiar (no se reciben abonos). Elija el **método** (efectivo, tarjeta o transferencia) y la **referencia** (obligatoria con tarjeta o transferencia: el número de aprobación o de la transacción).
 6. Si el cliente también paga el **casillero**, marque **Pagar también el casillero (en el mismo recibo)**: si ya tiene uno, se renueva; si no, elija a mano uno libre de su zona. Ponga los días y el valor.
-7. Pulse **Registrar**. Si dejó marcada la casilla, se abre el recibo para imprimirlo.
+7. Pulse **Registrar**. Si dejó marcada la casilla **Imprimir el recibo al guardar**, el recibo sale **directo en la impresora predeterminada** de Windows (no hay que abrir el PDF).
 
 ### Mensualidad y casillero en un solo recibo
 
@@ -69,6 +69,8 @@ En la pantalla **Pagos**, pulse **Pagar casillero…** y escriba el código, doc
 ## Recibos
 
 Cada recibo tiene un **número consecutivo** (por ejemplo R-000123) que nunca se repite. Un recibo puede tener dos conceptos cuando la mensualidad y el casillero se pagan juntos; si después se anula uno de los dos, el recibo lo muestra como ANULADO y el total solo cuenta el otro. El recibo mide **10 cm de alto** (ancho de media carta) y trae el logo y los datos del gimnasio (NIT, dirección, teléfono), el cliente, el concepto, las fechas, el método, el valor, el saldo que quedó y quién atendió.
+
+Al registrar cualquier pago (renovación, inscripción, mensualidad con casillero o solo casillero) el recibo se **imprime solo** en la **impresora predeterminada** de Windows. Para que salga en otra impresora, márquela como predeterminada en Windows (Configuración → Impresoras y escáneres). Si no hay impresora o no responde, el programa avisa y abre el PDF para imprimirlo a mano.
 
 Para verlo o reimprimirlo, seleccione el pago y pulse **Ver / imprimir recibo** (en la ficha o en la pantalla Pagos). Se abre en el visor de PDF del computador, desde donde se imprime. Los recibos se guardan en la carpeta de datos del programa.
 

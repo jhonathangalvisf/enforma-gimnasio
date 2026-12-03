@@ -122,10 +122,11 @@ class _DialogoConRecibo(_DialogoBase):
         if pago is not None and self.abrir_recibo.isChecked():
             from gimnasio.ui.pagos import abrir_recibo
 
-            self.ruta_recibo = abrir_recibo(self, servicios, actual, pago.id, self.abrir)
+            self.ruta_recibo = abrir_recibo(self, servicios, actual, pago.id, self.abrir,
+                                            imprimir=True)
 
     def _agregar_casilla_recibo(self) -> None:
-        self.abrir_recibo = QCheckBox("Abrir el recibo al guardar para imprimirlo")
+        self.abrir_recibo = QCheckBox("Imprimir el recibo al guardar")
         self.abrir_recibo.setChecked(True)
         self._capa.insertWidget(self._capa.indexOf(self.error), self.abrir_recibo)
 

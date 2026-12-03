@@ -84,6 +84,21 @@ def ejecutar(reporte: Path | None = None) -> int:
             assert ruta.stat().st_size > 1000
             return ruta.name
 
+        def recibo_impresora():
+            # Se "imprime" en un PDF para no gastar papel; prueba el dibujo con Qt.
+            os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+            from PySide6.QtWidgets import QApplication
+            from PySide6.QtPrintSupport import QPrinter
+            from gimnasio.reportes.recibo_impresion import impresora_predeterminada
+            QApplication.instance() or QApplication([])
+            impresora = QPrinter(QPrinter.PrinterMode.HighResolution)
+            impresora.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+            destino = carpeta / "recibo_impreso.pdf"
+            impresora.setOutputFileName(str(destino))
+            estado["s"].pagos.imprimir_recibo(estado["admin"], estado["pago_id"], impresora)
+            assert destino.stat().st_size > 1000
+            return f"impresora predeterminada: {impresora_predeterminada() or 'ninguna'}"
+
         def reportes():
             s, admin = estado["s"], estado["admin"]
             xlsx = s.reportes.exportar(admin, "clientes_morosos", None, carpeta / "r.xlsx", "xlsx")
@@ -131,7 +146,8 @@ def ejecutar(reporte: Path | None = None) -> int:
         for nombre, funcion in (
             ("Migraciones", migrar), ("Servicios y usuarios", servicios),
             ("Cliente, membresía y pago", cliente_y_pago), ("Ingreso en Recepción", ingreso),
-            ("Recibo PDF", recibo_pdf), ("Reportes Excel y PDF", reportes),
+            ("Recibo PDF", recibo_pdf), ("Recibo en impresora", recibo_impresora),
+            ("Reportes Excel y PDF", reportes),
             ("Copia de seguridad cifrada", copia), ("Ayuda", ayuda),
             ("Interfaz Qt", interfaz), ("Diagnóstico y DPAPI", diagnostico),
         ):

@@ -799,6 +799,22 @@ class ServicioPagos:
             sesion.commit()
         return destino
 
+    def imprimir_recibo(self, actual: UsuarioActual, pago_id: int, impresora=None) -> str:
+        """Manda el recibo directo a la impresora predeterminada de Windows (sin abrir el
+        PDF). `impresora` (un QPrinter) es para las pruebas. Devuelve el nombre de la
+        impresora; lanza ErrorImpresion si no hay impresora o no respondió."""
+        from gimnasio.reportes.recibo_impresion import imprimir_recibo
+
+        datos = self.datos_recibo(actual, pago_id)
+        nombre = imprimir_recibo(datos, impresora)
+        with self._fabrica() as sesion:
+            auditoria.registrar(
+                sesion, "recibo_impreso", "pagos", usuario_id=actual.id, entidad_id=pago_id,
+                detalle={"recibo": datos.recibo, "impresora": nombre},
+            )
+            sesion.commit()
+        return nombre
+
     # --- consultas -------------------------------------------------------------------
 
     def consultar_pagos(self, actual: UsuarioActual, filtros: FiltrosPagos,

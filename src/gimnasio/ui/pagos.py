@@ -67,12 +67,26 @@ def abrir_archivo(ruta: Path) -> None:
 
 
 def abrir_recibo(padre: QWidget, servicios: Servicios, actual: UsuarioActual, pago_id: int,
-                 abrir: Callable[[Path], None] | None = None) -> Path | None:
+                 abrir: Callable[[Path], None] | None = None,
+                 imprimir: bool = False) -> Path | None:
+    """Genera el PDF del recibo (queda guardado en la carpeta de recibos) y lo abre.
+
+    Con `imprimir` (al guardar un pago) el recibo va directo a la impresora
+    predeterminada, sin abrir el PDF. Si no se puede imprimir se avisa y se abre el PDF
+    para imprimirlo a mano. Un `abrir` distinto del visor de Windows (las pruebas)
+    recibe la ruta del PDF en lugar de imprimir."""
     try:
         ruta = servicios.pagos.generar_recibo(actual, pago_id)
     except ErrorNegocio as e:
         mostrar_error(padre, e)
         return None
+    if imprimir and abrir in (None, abrir_archivo):
+        try:
+            servicios.pagos.imprimir_recibo(actual, pago_id)
+            return ruta
+        except ErrorNegocio as e:
+            mostrar_error(padre, ErrorNegocio(
+                f"No se pudo imprimir el recibo. {e}\n\nSe abre el recibo para imprimirlo a mano."))
     (abrir or abrir_archivo)(ruta)
     return ruta
 
@@ -240,7 +254,7 @@ class DialogoMembresia(_DialogoBase):
         self._capa.insertWidget(self._capa.indexOf(self.error), self.avisos)
         self.pago = _CamposPago("Pago completo")
         self.pago.fijar_monto()  # siempre el valor completo, sin abonos
-        self.abrir_recibo = QCheckBox("Abrir el recibo al guardar para imprimirlo")
+        self.abrir_recibo = QCheckBox("Imprimir el recibo al guardar")
         self.abrir_recibo.setChecked(True)
         self.casillero: _CamposCasillero | None = None
         widgets = [self.pago]
@@ -325,7 +339,7 @@ class DialogoMembresia(_DialogoBase):
             return
         if self.resultado.pago and self.abrir_recibo.isChecked():
             self.ruta_recibo = abrir_recibo(self, self._servicios, self._actual,
-                                            self.resultado.pago.id, self.abrir)
+                                            self.resultado.pago.id, self.abrir, imprimir=True)
         self.accept()
 
 
@@ -399,7 +413,7 @@ class DialogoPago(_DialogoBase):
         self.pago = _CamposPago("Pago", membresia.saldo if membresia else 0)
         if membresia:
             self.pago.fijar_monto()  # el saldo se paga completo, sin abonos
-        self.abrir_recibo = QCheckBox("Abrir el recibo al guardar para imprimirlo")
+        self.abrir_recibo = QCheckBox("Imprimir el recibo al guardar")
         self.abrir_recibo.setChecked(True)
         for w in (self.pago, self.abrir_recibo):
             self._capa.insertWidget(self._capa.indexOf(self.error), w)
@@ -426,7 +440,7 @@ class DialogoPago(_DialogoBase):
             return
         if self.abrir_recibo.isChecked():
             self.ruta_recibo = abrir_recibo(self, self._servicios, self._actual,
-                                            self.resultado.id, self.abrir)
+                                            self.resultado.id, self.abrir, imprimir=True)
         self.accept()
 
 

@@ -25,7 +25,7 @@ Desde esta pantalla:
 2. Escriba el código, documento, nombre o teléfono del cliente y presione **Enter**.
 3. Revise la fecha de inicio y los **días** que cubre el pago.
 4. Si el cliente paga en ese momento, ponga el **monto** y el **método** de pago (con referencia si es tarjeta o transferencia).
-5. Pulse **Asignar casillero**. Si registró pago, se genera el recibo.
+5. Pulse **Asignar casillero**. Si registró pago, el recibo sale en la impresora.
 
 También se puede asignar desde la **ficha del cliente**, en la pestaña **Casillero** → **Asignar casillero…**. Ahí solo aparecen los casilleros libres de su zona.
 

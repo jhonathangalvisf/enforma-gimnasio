@@ -1,5 +1,23 @@
 # Progreso
 
+## Recibo directo a la impresora ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- Que el recibo generado al cobrar vaya **directo a la impresora**, sin abrir el PDF.
+- Preguntó dónde se paga **solo el casillero** (no lo encontraba): ya existe en **Pagos → Pagar casillero…** y en la ficha → pestaña Casillero → Asignar/Renovar casillero. No se cambió.
+
+### Qué se hizo
+- `reportes/recibo_impresion.py`: `LienzoQt` traduce a QPainter las órdenes de reportlab que usa `recibo._dibujar`, así el papel sale igual al PDF (10 cm de alto, ancho media carta, logo). `imprimir_recibo` usa la impresora predeterminada de Windows (`QPrinterInfo.defaultPrinter`) con hoja del tamaño del recibo y sin márgenes. No se usa QtPdf (no viene en PySide6-Essentials) ni el visor de PDF de Windows.
+- `servicios.pagos.imprimir_recibo`: imprime y registra la auditoría «recibo_impreso» (con el nombre de la impresora). `recibo.alto_recibo` mide el alto sin escribir archivos.
+- `ui/pagos.abrir_recibo(..., imprimir=True)` al guardar: renovación, inscripción (mensualidad + casillero), saldo antiguo / otro concepto, asignar y renovar casillero (también «Pagar casillero…»). El PDF se sigue guardando en la carpeta de recibos. Si no hay impresora o no responde, avisa y abre el PDF. La casilla ahora dice «Imprimir el recibo al guardar». «Ver / imprimir recibo» sigue abriendo el PDF (para ver o reimprimir).
+- Prueba de humo: paso «Recibo en impresora» (imprime a un PDF y dice cuál es la impresora predeterminada). Ayuda de Pagos y Casilleros actualizada.
+- Pruebas: `tests/test_recibo_impresion.py` (tamaño, dibujo no volteado, logo, mensualidad + casillero, sin impresora, avisos en la interfaz).
+- Versión **1.1.4**.
+
+### Pendiente
+- Probar con la impresora real del gimnasio. Si la impresora no acepta el tamaño de 10 cm, Windows lo imprime arriba de una hoja carta.
+- Si el recibo debe salir en una impresora que no es la predeterminada, se puede agregar en Configuración la elección de impresora.
+
 ## Plan Mensual por defecto ✅ (02/12/2026)
 
 ### Qué pidió el dueño
