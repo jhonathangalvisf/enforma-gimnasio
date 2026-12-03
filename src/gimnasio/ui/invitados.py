@@ -3,7 +3,7 @@
 - Registrar visita solo con teclado: documento + Enter. Si el invitado ya existe se
   reutiliza (no se duplica) y se muestra cuántas veces ha venido; si es nuevo se piden
   nombre y teléfono. El cliente que lo invita es opcional (código o nombre + Enter).
-- Lista de invitados con total de visitas, visitas del mes y última visita.
+- Pestaña Reportes: lista de invitados (total, visitas del mes y última visita) y reportes.
 - Ficha del invitado con el contador grande y el detalle de cada fecha.
 - Reportes por rango de fechas, por invitado y por cliente anfitrión (Excel, PDF, imprimir).
 Los invitados no pagan. El límite mensual de visitas es opcional (Configuración).
@@ -266,7 +266,7 @@ class DialogoFichaInvitado(QDialog):
 
 
 class PestanaInvitados(QWidget):
-    """Registrar visita (solo teclado) y lista de invitados con su contador."""
+    """Registrar visita (solo teclado). Solo el formulario: la lista está en Reportes."""
 
     def __init__(self, servicios: Servicios, actual: UsuarioActual):
         super().__init__()
@@ -275,7 +275,6 @@ class PestanaInvitados(QWidget):
         self.confirmar: Callable[[QWidget, str, str], bool] = confirmar
         self.pedir_autorizacion: Callable[[FichaInvitado], tuple[str, str, str] | None] = (
             self._pedir_autorizacion)
-        self.abrir_ficha: Callable[[int], None] = self._abrir_ficha
         self.ficha_actual: FichaInvitado | None = None
         self.anfitrion: tuple[int, str] | None = None
         self.ultimo_resultado: ResultadoVisita | None = None
@@ -311,19 +310,7 @@ class PestanaInvitados(QWidget):
         formulario.addRow(acciones)
         formulario.addRow(self.detalle)
         capa.addWidget(caja)
-
-        fila = QHBoxLayout()
-        self.busqueda = QLineEdit()
-        self.busqueda.setPlaceholderText("Buscar invitado por nombre, documento o teléfono")
-        fila.addWidget(self.busqueda, 1)
-        self.boton_ver = boton("Ver visitas…")
-        fila.addWidget(self.boton_ver)
-        capa.addLayout(fila)
-        self.tabla = tabla(["Invitado", "Documento", "Teléfono", "Visitas", "Este mes",
-                            "Última visita"])
-        capa.addWidget(self.tabla, 1)
-        self.total = etiqueta("", "textoSuave")
-        capa.addWidget(self.total)
+        capa.addStretch(1)
 
         self.documento.returnPressed.connect(self.buscar_documento)
         self.documento.textEdited.connect(lambda _: self._olvidar_invitado())
@@ -333,10 +320,8 @@ class PestanaInvitados(QWidget):
         self.campo_anfitrion.textEdited.connect(lambda _: self._olvidar_anfitrion())
         self.boton_registrar.clicked.connect(self.registrar)
         self.boton_limpiar.clicked.connect(self.limpiar)
-        self.busqueda.textChanged.connect(lambda _: self.actualizar())
-        self.boton_ver.clicked.connect(self.ver_seleccionado)
-        self.tabla.cellDoubleClicked.connect(lambda *_: self.ver_seleccionado())
-        self.filas = []
+        # Se llama al registrar una visita (la pantalla refresca la lista de Reportes).
+        self.al_registrar: Callable[[], None] = lambda: None
 
     # --- registrar visita ---------------------------------------------------------
     def enfocar(self) -> None:
@@ -438,7 +423,7 @@ class PestanaInvitados(QWidget):
         if resultado is not None and resultado.registrada:
             self._mostrar_contador(resultado.ficha, "Visita registrada. ")
             self._limpiar_campos()
-            self.actualizar()
+            self.al_registrar()
         self.enfocar()
         return resultado
 
@@ -486,7 +471,33 @@ class PestanaInvitados(QWidget):
         self.detalle.setText("")
         self.enfocar()
 
-    # --- lista ----------------------------------------------------------------------
+
+class PestanaListaInvitados(QWidget):
+    """Lista de todos los invitados con su contador; abre la ficha con las fechas."""
+
+    def __init__(self, servicios: Servicios, actual: UsuarioActual):
+        super().__init__()
+        self._servicios, self._actual = servicios, actual
+        self.abrir_ficha: Callable[[int], None] = self._abrir_ficha
+        capa = QVBoxLayout(self)
+        capa.setContentsMargins(10, 10, 10, 10)
+        fila = QHBoxLayout()
+        self.busqueda = QLineEdit()
+        self.busqueda.setPlaceholderText("Buscar invitado por nombre, documento o teléfono")
+        fila.addWidget(self.busqueda, 1)
+        self.boton_ver = boton("Ver visitas…")
+        fila.addWidget(self.boton_ver)
+        capa.addLayout(fila)
+        self.tabla = tabla(["Invitado", "Documento", "Teléfono", "Visitas", "Este mes",
+                            "Última visita"])
+        capa.addWidget(self.tabla, 1)
+        self.total = etiqueta("", "textoSuave")
+        capa.addWidget(self.total)
+        self.busqueda.textChanged.connect(lambda _: self.actualizar())
+        self.boton_ver.clicked.connect(self.ver_seleccionado)
+        self.tabla.cellDoubleClicked.connect(lambda *_: self.ver_seleccionado())
+        self.filas = []
+
     def actualizar(self) -> None:
         try:
             self.filas = self._servicios.invitados.buscar(self._actual, self.busqueda.text())
@@ -663,6 +674,9 @@ class PestanaReportesInvitados(QWidget):
 
 
 class PantallaInvitados(QWidget):
+    """Pestaña «Registrar visita» (solo el formulario) y pestaña «Reportes», que tiene
+    la lista de invitados y los reportes por fechas."""
+
     def __init__(self, servicios: Servicios, actual: UsuarioActual):
         super().__init__()
         capa = QVBoxLayout(self)
@@ -674,17 +688,42 @@ class PantallaInvitados(QWidget):
             "textoSuave"))
         self.pestanas = QTabWidget()
         self.invitados = PestanaInvitados(servicios, actual)
-        self.pestanas.addTab(self.invitados, "Visitas e invitados")
+        self.pestanas.addTab(self.invitados, "Registrar visita")
+
+        # Reportes: la lista de invitados y, si tiene permiso, los reportes por fechas.
+        self.lista = PestanaListaInvitados(servicios, actual)
         self.reportes = None
+        self.subpestanas = QTabWidget()
+        self.subpestanas.addTab(self.lista, "Lista de invitados")
         if actual.puede(Permiso.REPORTES_BASICOS):
             self.reportes = PestanaReportesInvitados(servicios, actual)
-            self.pestanas.addTab(self.reportes, "Reportes")
+            self.subpestanas.addTab(self.reportes, "Reportes por fechas")
+        self.pestanas.addTab(self.subpestanas, "Reportes")
         capa.addWidget(self.pestanas, 1)
 
+        self._lista_vieja = True
+        self.invitados.al_registrar = self._marcar_lista_vieja
+        self.pestanas.currentChanged.connect(lambda _: self._al_cambiar_pestana())
+
+    def _marcar_lista_vieja(self) -> None:
+        self._lista_vieja = True
+
+    def _al_cambiar_pestana(self) -> None:
+        if self.pestanas.currentWidget() is self.subpestanas:
+            if self._lista_vieja:
+                self.actualizar()
+        else:
+            self.invitados.enfocar()
+
     def actualizar(self) -> None:
-        self.invitados.actualizar()
+        """Refresca la lista de invitados (pestaña Reportes)."""
+        self._lista_vieja = False
+        self.lista.actualizar()
 
     def showEvent(self, evento) -> None:  # noqa: N802 (nombre de Qt)
         super().showEvent(evento)
-        self.invitados.actualizar()
-        self.invitados.enfocar()
+        self._lista_vieja = True
+        if self.pestanas.currentWidget() is self.subpestanas:
+            self.actualizar()
+        else:
+            self.invitados.enfocar()

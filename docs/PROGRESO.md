@@ -1,5 +1,17 @@
 # Progreso
 
+## Invitados: pestaña de registro solo con el formulario ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- En Invitados no hace falta tener a la vista la lista de todos los invitados: solo el cuadro para registrar (documento, nombre, teléfono, invitado por). La lista va en Reportes.
+
+### Qué se hizo
+- `ui/invitados.py`: la primera pestaña se llama **Registrar visita** y solo tiene el cuadro de registro (con el mensaje de resultado y los botones Limpiar / Registrar visita).
+- Nueva `PestanaListaInvitados` con el buscador, **Ver visitas…** y la tabla. Va en **Reportes → Lista de invitados**; los reportes de antes quedan en **Reportes → Reportes por fechas**. La lista solo se carga al abrir Reportes (y se refresca si se registró una visita).
+- La lista se ve con el permiso de registrar invitados (también Recepción); los reportes por fechas siguen con sus permisos.
+- Ayuda de Invitados actualizada. Pruebas: `tests/test_ui_invitados.py`.
+- Versión **1.1.5** (la 1.1.4 es la del recibo directo a la impresora).
+
 ## Plan Mensual por defecto ✅ (02/12/2026)
 
 ### Qué pidió el dueño
