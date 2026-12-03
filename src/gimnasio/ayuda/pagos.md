@@ -121,14 +121,16 @@ En el módulo **Pagos**, pestaña **Consultar pagos**:
 
 Recepción solo puede consultar los pagos de un cliente. Las consultas generales son para el administrador.
 
-## Borrar pagos antiguos (solo administrador, con clave de seguridad)
+## Borrar pagos (solo administrador, con clave de seguridad)
 
-Sirve para dejar en el sistema solo los pagos recientes. Está en la pestaña **Borrar pagos antiguos** y pide una **clave de seguridad** distinta de la contraseña de inicio de sesión.
+Está en la pestaña **Borrar pagos** y pide una **clave de seguridad** distinta de la contraseña de inicio de sesión. Tiene dos formas: **Hasta una fecha** (los pagos antiguos de todos) y **De un cliente** (solo los pagos que usted marque de un cliente).
 
 - **La primera vez** cree la clave: escriba su contraseña de administrador y la nueva clave dos veces. Guárdela bien: para cambiarla hace falta la clave actual.
 - Después de 5 intentos fallidos el apartado se bloquea 15 minutos. Al salir de la pestaña se vuelve a pedir la clave.
 
-Para borrar:
+### Hasta una fecha
+
+Sirve para dejar en el sistema solo los pagos recientes.
 
 1. Elija **Borrar pagos hasta el** (la fecha incluida; tiene que ser anterior a hoy).
 2. Pulse **Ver qué se borraría**: dice cuántos pagos, por cuánto dinero y de qué fechas.
@@ -137,5 +139,16 @@ Para borrar:
 Antes de borrar, el programa hace **siempre** una copia de seguridad cifrada y un **Excel** con todos los pagos que se quitan (carpeta `depuraciones` dentro de los datos del programa). Si la copia no se puede hacer, no se borra nada.
 
 Lo que **nunca** se borra: la última membresía de cada cliente y sus pagos, ni una membresía que tenga pagos después de la fecha elegida. Así, la vigencia y el saldo de los clientes quedan igual. La numeración de los recibos sigue sin repetirse.
+
+### De un cliente
+
+1. Escriba el **código del cliente** y pulse **Buscar pagos** (o Enter). Salen todos sus pagos.
+2. Marque la casilla de los pagos que quiere borrar, o pulse **Marcar todos**.
+3. Escriba el **motivo** y pulse **Borrar pagos marcados…**. El aviso dice cuántos pagos se borran y cómo queda el vencimiento. Confirme.
+
+- Si borra el pago de una **mensualidad**, se borra esa mensualidad (con todos sus pagos) y el **vencimiento del cliente vuelve al de la mensualidad anterior**. Si no le queda ninguna, queda sin membresía.
+- Los **pagos de hoy no se pueden borrar**: aparecen sin casilla. Para esos use **Anular** en la ficha del cliente.
+- El vencimiento de un casillero no cambia al borrar su pago.
+- Igual que arriba, antes de borrar se hacen la copia de seguridad y el Excel, y queda en la auditoría.
 
 Si se borró algo por error, la única forma de recuperarlo es [restaurar la copia de seguridad](tema:backups) hecha justo antes.

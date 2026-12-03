@@ -1,5 +1,6 @@
 """Pestañas del módulo Pagos: consultar pagos (por cliente y por fecha de pago) y
-borrar pagos antiguos (solo el administrador con la clave de seguridad)."""
+borrar pagos (hasta una fecha o de un solo cliente; solo el administrador con la clave
+de seguridad)."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QStackedWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from gimnasio.formato import fecha, fecha_hora_local, pesos
@@ -219,7 +220,11 @@ class PestanaConsultaPagos(QWidget):
 
 
 class PestanaDepuracion(QWidget):
-    """Borrar pagos hasta una fecha. Bloqueada con la clave de seguridad del dueño."""
+    """Borrar pagos hasta una fecha o los de un solo cliente. Bloqueada con la clave de
+    seguridad del dueño."""
+
+    COLUMNAS_CLIENTE = ["Borrar", "Fecha y hora", "Recibo", "Concepto", "Detalle", "Método",
+                        "Monto", "Estado"]
 
     def __init__(self, servicios: Servicios, actual: UsuarioActual,
                  confirmar_borrado: Callable[[QWidget, str, str], bool] = confirmar):
@@ -229,10 +234,9 @@ class PestanaDepuracion(QWidget):
         self._clave: str | None = None  # solo en memoria mientras está abierto
         capa = QVBoxLayout(self)
         capa.addWidget(etiqueta(
-            "Aquí se borran los pagos antiguos hasta la fecha que usted elija. Antes de borrar "
-            "se hace siempre una copia de seguridad cifrada y un Excel con todo lo que se quita. "
-            "Se conservan la última membresía de cada cliente y sus pagos, y la numeración de "
-            "recibos nunca se repite.", "textoSuave"))
+            "Aquí se borran pagos: los antiguos hasta una fecha, o los de un solo cliente. "
+            "Antes de borrar se hace siempre una copia de seguridad cifrada y un Excel con todo "
+            "lo que se quita, y la numeración de recibos nunca se repite.", "textoSuave"))
         self.paginas = QStackedWidget()
         capa.addWidget(self.paginas, 1)
 
@@ -258,9 +262,16 @@ class PestanaDepuracion(QWidget):
         f1.addRow("", self.boton_entrar)
         self.paginas.addWidget(_envolver(pedir))
 
-        # Página 2: elegir la fecha y borrar.
+        # Página 2: borrar hasta una fecha o los pagos de un cliente.
         trabajo = QWidget()
         c2 = QVBoxLayout(trabajo)
+        self.modos = QTabWidget()
+        c2.addWidget(self.modos, 1)
+
+        por_fecha = QWidget()
+        cf = QVBoxLayout(por_fecha)
+        cf.addWidget(etiqueta(
+            "Se conservan la última membresía de cada cliente y sus pagos.", "textoSuave"))
         f2 = QFormLayout()
         hoy = servicios.pagos.hoy()
         self.campo_corte = campo_fecha(hoy.replace(year=hoy.year - 1))
@@ -269,24 +280,72 @@ class PestanaDepuracion(QWidget):
         self.campo_motivo.setPlaceholderText("Por ejemplo: aligerar historial de años anteriores")
         f2.addRow("Borrar pagos hasta el (incluido)", self.campo_corte)
         f2.addRow("Motivo", self.campo_motivo)
-        c2.addLayout(f2)
+        cf.addLayout(f2)
         fila = QHBoxLayout()
         self.boton_vista = boton("Ver qué se borraría")
         self.boton_borrar = boton("Borrar pagos…")
         self.boton_borrar.setEnabled(False)
-        self.boton_cambiar_clave = boton("Cambiar clave de seguridad")
-        self.boton_salir = boton("Cerrar apartado")
         for b in (self.boton_vista, self.boton_borrar):
             fila.addWidget(b)
         fila.addStretch()
-        fila.addWidget(self.boton_cambiar_clave)
-        fila.addWidget(self.boton_salir)
-        c2.addLayout(fila)
+        cf.addLayout(fila)
         self.vista = etiqueta("", None)
-        c2.addWidget(self.vista)
+        cf.addWidget(self.vista)
+        cf.addStretch()
+        self.modos.addTab(por_fecha, "Hasta una fecha")
+
+        por_cliente = QWidget()
+        cc = QVBoxLayout(por_cliente)
+        cc.addWidget(etiqueta(
+            "Escriba el código del cliente, marque los pagos que quiere borrar y escriba el "
+            "motivo. Si borra el pago de una mensualidad, se borra esa mensualidad y el "
+            "vencimiento del cliente vuelve al de la anterior. Los pagos de hoy no se borran: "
+            "se anulan desde la ficha del cliente.", "textoSuave"))
+        fila_codigo = QHBoxLayout()
+        self.campo_codigo_cliente = QLineEdit()
+        self.campo_codigo_cliente.setMaxLength(30)
+        self.campo_codigo_cliente.setPlaceholderText("Código del cliente")
+        self.boton_buscar_cliente = boton("Buscar pagos", principal=True)
+        fila_codigo.addWidget(self.campo_codigo_cliente)
+        fila_codigo.addWidget(self.boton_buscar_cliente)
+        fila_codigo.addStretch()
+        cc.addLayout(fila_codigo)
+        self.etiqueta_cliente = etiqueta("", None)
+        cc.addWidget(self.etiqueta_cliente)
+        self.tabla_cliente = tabla(self.COLUMNAS_CLIENTE)
+        self.tabla_cliente.setSortingEnabled(False)
+        cc.addWidget(self.tabla_cliente, 1)
+        fila_marcar = QHBoxLayout()
+        self.boton_marcar_todos = boton("Marcar todos")
+        self.boton_desmarcar = boton("Desmarcar todos")
+        fila_marcar.addWidget(self.boton_marcar_todos)
+        fila_marcar.addWidget(self.boton_desmarcar)
+        fila_marcar.addStretch()
+        cc.addLayout(fila_marcar)
+        f3 = QFormLayout()
+        self.campo_motivo_cliente = QLineEdit()
+        self.campo_motivo_cliente.setMaxLength(200)
+        self.campo_motivo_cliente.setPlaceholderText("Por ejemplo: pago registrado dos veces")
+        f3.addRow("Motivo", self.campo_motivo_cliente)
+        cc.addLayout(f3)
+        fila_borrar = QHBoxLayout()
+        self.boton_borrar_cliente = boton("Borrar pagos marcados…")
+        self.boton_borrar_cliente.setEnabled(False)
+        fila_borrar.addWidget(self.boton_borrar_cliente)
+        fila_borrar.addStretch()
+        cc.addLayout(fila_borrar)
+        self.modos.addTab(por_cliente, "De un cliente")
+        self._cliente_id: int | None = None
+
+        fila_clave = QHBoxLayout()
+        self.boton_cambiar_clave = boton("Cambiar clave de seguridad")
+        self.boton_salir = boton("Cerrar apartado")
+        fila_clave.addStretch()
+        fila_clave.addWidget(self.boton_cambiar_clave)
+        fila_clave.addWidget(self.boton_salir)
+        c2.addLayout(fila_clave)
         self.resultado = etiqueta("", "mensajeExito")
         c2.addWidget(self.resultado)
-        c2.addStretch()
         self.paginas.addWidget(trabajo)
 
         self.error = etiqueta("", "mensajeError")
@@ -300,6 +359,11 @@ class PestanaDepuracion(QWidget):
         self.boton_salir.clicked.connect(self.bloquear)
         self.boton_cambiar_clave.clicked.connect(self._ir_a_cambiar_clave)
         self.campo_corte.dateChanged.connect(lambda *_: self.boton_borrar.setEnabled(False))
+        self.boton_buscar_cliente.clicked.connect(self.buscar_cliente)
+        self.campo_codigo_cliente.returnPressed.connect(self.buscar_cliente)
+        self.boton_marcar_todos.clicked.connect(lambda: self._marcar_todos(True))
+        self.boton_desmarcar.clicked.connect(lambda: self._marcar_todos(False))
+        self.boton_borrar_cliente.clicked.connect(self.borrar_cliente)
         self.bloquear()
 
     # --- estados ----------------------------------------------------------------------
@@ -312,6 +376,9 @@ class PestanaDepuracion(QWidget):
         self.resultado.clear()
         self.error.clear()
         self.boton_borrar.setEnabled(False)
+        self._limpiar_cliente()
+        self.campo_codigo_cliente.clear()
+        self.campo_motivo_cliente.clear()
         try:
             tiene = self._servicios.depuracion.tiene_clave(self._actual)
         except ErrorNegocio as e:
@@ -415,6 +482,116 @@ class PestanaDepuracion(QWidget):
         self.resultado.setText(
             f"Listo: se borraron {r.vista.pagos} pagos. El detalle quedó en {r.excel} y la copia "
             f"de seguridad en {r.copia_seguridad or 'la carpeta de copias'}.")
+        return r
+
+    # --- pagos de un cliente ----------------------------------------------------------
+    def _limpiar_cliente(self) -> None:
+        self._cliente_id = None
+        self.etiqueta_cliente.clear()
+        self.tabla_cliente.setRowCount(0)
+        self.boton_borrar_cliente.setEnabled(False)
+
+    def buscar_cliente(self) -> None:
+        self.error.clear()
+        self.resultado.clear()
+        try:
+            lista = self._servicios.depuracion.pagos_cliente(
+                self._actual, self._clave or "", self.campo_codigo_cliente.text())
+        except ErrorNegocio as e:
+            self._limpiar_cliente()
+            self.error.setText(str(e))
+            return
+        self._mostrar_pagos(lista)
+
+    def _mostrar_pagos(self, lista) -> None:
+        self._cliente_id = lista.cliente_id
+        t = self.tabla_cliente
+        t.setRowCount(0)
+        t.setRowCount(len(lista.pagos))
+        for i, p in enumerate(lista.pagos):
+            marca = QTableWidgetItem("")
+            marca.setData(Qt.ItemDataRole.UserRole, p.id)
+            if p.borrable:
+                marca.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
+                marca.setCheckState(Qt.CheckState.Unchecked)
+            else:
+                marca.setFlags(Qt.ItemFlag.NoItemFlags)
+            estado = "Anulado" if p.anulado else "Válido"
+            if not p.borrable:
+                estado += " · de hoy: se anula, no se borra"
+            valores = [fecha_hora_local(p.fecha_hora), p.recibo, p.concepto, p.detalle,
+                       p.metodo, pesos(p.monto), estado]
+            t.setItem(i, 0, marca)
+            for j, v in enumerate(valores, start=1):
+                t.setItem(i, j, celda(v))
+        n = len(lista.pagos)
+        self.etiqueta_cliente.setText(
+            f"{lista.codigo} · {lista.nombre}: " + (f"{n} pagos." if n else "no tiene pagos."))
+        self.boton_borrar_cliente.setEnabled(any(p.borrable for p in lista.pagos))
+
+    def _marcar_todos(self, marcar: bool) -> None:
+        estado = Qt.CheckState.Checked if marcar else Qt.CheckState.Unchecked
+        for i in range(self.tabla_cliente.rowCount()):
+            item = self.tabla_cliente.item(i, 0)
+            if item.flags() & Qt.ItemFlag.ItemIsUserCheckable:
+                item.setCheckState(estado)
+
+    def marcados(self) -> list[int]:
+        ids = []
+        for i in range(self.tabla_cliente.rowCount()):
+            item = self.tabla_cliente.item(i, 0)
+            if item.checkState() == Qt.CheckState.Checked:
+                ids.append(item.data(Qt.ItemDataRole.UserRole))
+        return ids
+
+    def borrar_cliente(self):
+        self.error.clear()
+        self.resultado.clear()
+        if self._cliente_id is None:
+            self.error.setText("Primero busque el cliente por su código.")
+            return None
+        if not self.campo_motivo_cliente.text().strip():
+            self.error.setText("Escriba el motivo para borrar los pagos.")
+            return None
+        dep = self._servicios.depuracion
+        try:
+            v = dep.vista_previa_cliente(self._actual, self._clave or "", self._cliente_id,
+                                         self.marcados())
+        except ErrorNegocio as e:
+            self.error.setText(str(e))
+            return None
+        texto = f"Se borrarán {v.pagos} pagos de {v.nombre} ({v.codigo})"
+        texto += f" por {pesos(v.monto_validos)}" if v.monto_validos else ""
+        texto += "."
+        if v.agregados:
+            texto += (f"\nSe incluyen {v.agregados} pagos más porque son de la misma "
+                      "mensualidad que los marcados.")
+        if v.membresias:
+            texto += f"\nTambién se borran {v.membresias} mensualidades."
+            if v.vence_antes != v.vence_despues:
+                nuevo = (f"el {fecha(v.vence_despues)}" if v.vence_despues
+                         else "sin membresía")
+                texto += f" Su vencimiento pasa del {fecha(v.vence_antes)} a {nuevo}."
+        texto += ("\nAntes se hará una copia de seguridad y un Excel. Esta acción no se "
+                  "puede deshacer desde el sistema (solo restaurando la copia). ¿Continuar?")
+        if not self._confirmar(self, "Borrar pagos del cliente", texto):
+            return None
+        try:
+            r = dep.borrar_pagos_cliente(self._actual, self._clave or "", self._cliente_id,
+                                         self.marcados(), self.campo_motivo_cliente.text())
+        except ErrorNegocio as e:
+            self.error.setText(str(e))
+            return None
+        self.campo_motivo_cliente.clear()
+        try:
+            self._mostrar_pagos(dep.pagos_cliente(self._actual, self._clave or "",
+                                                  r.vista.codigo))
+        except ErrorNegocio:
+            self._limpiar_cliente()
+        self.resultado.setText(
+            f"Listo: se borraron {r.vista.pagos} pagos de {r.vista.nombre}. El detalle quedó "
+            f"en {r.excel} y la copia de seguridad en "
+            f"{r.copia_seguridad or 'la carpeta de copias'}.")
         return r
 
 

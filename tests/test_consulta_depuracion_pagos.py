@@ -217,3 +217,115 @@ def test_si_falla_la_copia_no_se_borra_nada(servicios, admin, historial, fabrica
         servicios.depuracion.depurar(admin, CLAVE_SEGURIDAD, HOY - timedelta(days=45), "Motivo")
     with fabrica() as s:
         assert s.scalar(select(func.count(Pago.id))) == 6
+
+
+# --- borrar pagos de un solo cliente -----------------------------------------------------
+
+def _codigo(servicios, admin, cliente_id):
+    return servicios.clientes.obtener_ficha(admin, cliente_id).codigo
+
+
+def test_lista_los_pagos_del_cliente_por_codigo(servicios, admin, listo):
+    a, b = listo
+    servicios.pagos.registrar_pago(admin, a, DatosPago(5_000), concepto="otro")  # hoy
+    codigo = _codigo(servicios, admin, a)
+    lista = servicios.depuracion.pagos_cliente(admin, CLAVE_SEGURIDAD, codigo.lstrip("0"))
+    assert lista.cliente_id == a and lista.nombre == "Ana Prueba"
+    assert len(lista.pagos) == 4  # 3 mensualidades + el de hoy, del más reciente al más antiguo
+    assert [p.borrable for p in lista.pagos] == [False, True, True, True]
+    assert lista.pagos[1].detalle.startswith("Mensual:")
+    with pytest.raises(ErrorValidacion, match="No se encontró"):
+        servicios.depuracion.pagos_cliente(admin, CLAVE_SEGURIDAD, "999999")
+    with pytest.raises(ErrorPermiso):
+        servicios.depuracion.pagos_cliente(admin, "ClaveSegura1", codigo)
+
+
+def test_borrar_pago_de_la_ultima_mensualidad_devuelve_el_vencimiento(
+        servicios, admin, listo, fabrica, tmp_path):
+    a, b = listo
+    d = servicios.depuracion
+    lista = d.pagos_cliente(admin, CLAVE_SEGURIDAD, _codigo(servicios, admin, a))
+    ultima, anterior = lista.pagos[0], lista.pagos[1]
+    ficha_b = servicios.clientes.obtener_ficha(admin, b)
+
+    vista = d.vista_previa_cliente(admin, CLAVE_SEGURIDAD, a, [ultima.id])
+    assert (vista.pagos, vista.membresias, vista.monto_validos) == (1, 1, 100_000)
+    assert vista.vence_despues < vista.vence_antes
+
+    r = d.borrar_pagos_cliente(admin, CLAVE_SEGURIDAD, a, [ultima.id], "Pago repetido")
+    assert r.excel.exists() and r.excel.parent == tmp_path / "depuraciones"
+    assert r.excel.name.startswith(f"pagos_borrados_cliente_{lista.codigo}_")
+    assert r.copia_seguridad
+    ficha = servicios.clientes.obtener_ficha(admin, a)
+    assert len(ficha.pagos) == 2 and len(ficha.membresias) == 2
+    assert ficha.fecha_fin == vista.vence_despues and ficha.saldo_pendiente == 0
+    # El otro cliente no cambia.
+    despues_b = servicios.clientes.obtener_ficha(admin, b)
+    assert (len(despues_b.pagos), despues_b.fecha_fin) == (3, ficha_b.fecha_fin)
+    with fabrica() as s:
+        fila = s.execute(select(Auditoria.entidad_id, Auditoria.detalle_json).where(
+            Auditoria.accion == "pagos_cliente_borrados")).one()
+    detalle = json.loads(fila.detalle_json)
+    assert fila.entidad_id == a and detalle["pagos_borrados"] == 1
+    assert detalle["motivo"] == "Pago repetido" and detalle["cliente"] == lista.codigo
+    # La numeración de recibos no se reutiliza.
+    assert servicios.pagos.registrar_pago(admin, a, DatosPago(1000), concepto="otro"
+                                          ).consecutivo == 7
+    assert anterior.id in {p.id for p in d.pagos_cliente(
+        admin, CLAVE_SEGURIDAD, lista.codigo).pagos}
+
+
+def test_borrar_todos_los_pagos_deja_sin_membresia(servicios, admin, listo):
+    a, _ = listo
+    d = servicios.depuracion
+    ids = [p.id for p in d.pagos_cliente(admin, CLAVE_SEGURIDAD,
+                                         _codigo(servicios, admin, a)).pagos]
+    d.borrar_pagos_cliente(admin, CLAVE_SEGURIDAD, a, ids, "Cliente de prueba")
+    ficha = servicios.clientes.obtener_ficha(admin, a)
+    assert ficha.vigencia == Vigencia.SIN_MEMBRESIA and not ficha.pagos
+
+
+def test_borrar_un_pago_arrastra_los_demas_de_su_membresia(servicios, admin, listo, fabrica):
+    a, _ = listo
+    d = servicios.depuracion
+    pagos = d.pagos_cliente(admin, CLAVE_SEGURIDAD, _codigo(servicios, admin, a)).pagos
+    # Un segundo pago (de antes, cuando había abonos) en la misma membresía que el primero.
+    with fabrica.begin() as s:
+        original = s.get(Pago, pagos[-1].id)
+        s.add(Pago(cliente_id=a, membresia_id=original.membresia_id, monto=1,
+                   metodo="efectivo", concepto="membresia", usuario_id=admin.id,
+                   fecha_hora=original.fecha_hora, consecutivo=99))
+    vista = d.vista_previa_cliente(admin, CLAVE_SEGURIDAD, a, [pagos[-1].id])
+    assert (vista.pagos, vista.agregados, vista.membresias) == (2, 1, 1)
+
+
+def test_borrar_pagos_cliente_protecciones(servicios, admin, recepcion, listo, fabrica):
+    a, b = listo
+    d = servicios.depuracion
+    hoy = servicios.pagos.registrar_pago(admin, a, DatosPago(5_000), concepto="otro")
+    pago_b = d.pagos_cliente(admin, CLAVE_SEGURIDAD, _codigo(servicios, admin, b)).pagos[0]
+    with pytest.raises(ErrorValidacion, match="de hoy"):
+        d.borrar_pagos_cliente(admin, CLAVE_SEGURIDAD, a, [hoy.id], "Motivo")
+    with pytest.raises(ErrorValidacion, match="no son de este cliente"):
+        d.borrar_pagos_cliente(admin, CLAVE_SEGURIDAD, a, [pago_b.id], "Motivo")
+    with pytest.raises(ErrorValidacion, match="Marque"):
+        d.borrar_pagos_cliente(admin, CLAVE_SEGURIDAD, a, [], "Motivo")
+    with pytest.raises(ErrorValidacion, match="motivo"):
+        d.borrar_pagos_cliente(admin, CLAVE_SEGURIDAD, a, [pago_b.id], "")
+    with pytest.raises(ErrorPermiso):
+        d.borrar_pagos_cliente(recepcion, CLAVE_SEGURIDAD, b, [pago_b.id], "Motivo")
+    with pytest.raises(ErrorPermiso):
+        d.borrar_pagos_cliente(admin, "otra-clave-x", b, [pago_b.id], "Motivo")
+    with fabrica() as s:
+        assert s.scalar(select(func.count(Pago.id))) == 7
+
+
+def test_borrar_pagos_cliente_si_falla_la_copia_no_borra(servicios, admin, historial, fabrica):
+    a, _ = historial
+    d = servicios.depuracion
+    d.configurar_clave(admin, "ClaveSegura1", CLAVE_SEGURIDAD, CLAVE_SEGURIDAD)
+    pago = d.pagos_cliente(admin, CLAVE_SEGURIDAD, _codigo(servicios, admin, a)).pagos[0]
+    with pytest.raises(Exception, match="copias de seguridad|copia de seguridad"):
+        d.borrar_pagos_cliente(admin, CLAVE_SEGURIDAD, a, [pago.id], "Motivo")
+    with fabrica() as s:
+        assert s.scalar(select(func.count(Pago.id))) == 6

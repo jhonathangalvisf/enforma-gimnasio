@@ -630,7 +630,7 @@ class PantallaPagos(QWidget):
         self.depuracion = None
         if actual.puede(Permiso.DEPURAR_PAGOS):
             self.depuracion = PestanaDepuracion(servicios, actual)
-            self.pestanas.addTab(self.depuracion, "Borrar pagos antiguos")
+            self.pestanas.addTab(self.depuracion, "Borrar pagos")
 
     def showEvent(self, evento) -> None:  # noqa: N802 (nombre de Qt)
         super().showEvent(evento)

@@ -15,6 +15,12 @@ gimnasio para aligerar el historial. Por eso lleva varias protecciones:
 - La secuencia de recibos no se reutiliza nunca: el siguiente número sigue después
   del mayor que haya existido.
 - Queda en la auditoría: fecha de corte, cantidades, valor total y archivos creados.
+
+También se pueden borrar los pagos de **un solo cliente** (por su código), eligiendo
+cuáles, con la misma clave, la misma copia de seguridad y el mismo Excel antes. Decisión
+del dueño (03/12/2026): si se borra un pago de una membresía, se borra esa membresía con
+todos sus pagos, y el vencimiento del cliente vuelve al de su membresía anterior (o queda
+sin membresía). Los pagos de hoy no se borran: se anulan.
 """
 
 from __future__ import annotations
@@ -54,6 +60,57 @@ class VistaPrevia:
     pagos_conservados: int  # pagos del periodo que se conservan (membresías vigentes o últimas)
     primer_pago: datetime | None
     ultimo_pago: datetime | None
+
+
+@dataclass(frozen=True)
+class PagoDeCliente:
+    id: int
+    fecha_hora: datetime
+    recibo: str
+    concepto: str
+    detalle: str
+    metodo: str
+    monto: int
+    anulado: bool
+    membresia_id: int | None
+    borrable: bool  # los de hoy no se borran (se anulan)
+
+
+@dataclass(frozen=True)
+class PagosCliente:
+    cliente_id: int
+    codigo: str
+    nombre: str
+    pagos: list[PagoDeCliente]
+
+
+@dataclass(frozen=True)
+class VistaPreviaCliente:
+    cliente_id: int
+    codigo: str
+    nombre: str
+    pagos_ids: list[int]  # incluye los demás pagos de las membresías que se borran
+    agregados: int  # pagos que se suman solos por ser de la misma membresía
+    monto_validos: int
+    anulados: int
+    membresias_ids: list[int]
+    vence_antes: date | None
+    vence_despues: date | None
+
+    @property
+    def pagos(self) -> int:
+        return len(self.pagos_ids)
+
+    @property
+    def membresias(self) -> int:
+        return len(self.membresias_ids)
+
+
+@dataclass(frozen=True)
+class ResultadoBorradoCliente:
+    vista: VistaPreviaCliente
+    excel: Path
+    copia_seguridad: str
 
 
 @dataclass(frozen=True)
@@ -147,18 +204,145 @@ class ServicioDepuracion:
             raise ErrorValidacion(f"No hay pagos para borrar hasta el {formato_fecha(corte)}.")
 
         # 1. Excel con todo lo que se va a quitar (si falla, no se borra nada).
-        excel = self._exportar(corte, pagos_ids, membresias_ids)
+        excel = self._exportar(
+            f"pagos_borrados_hasta_{corte:%Y%m%d}", "Pagos borrados por depuración",
+            f"Pagos hasta el {formato_fecha(corte)}", pagos_ids, membresias_ids)
         # 2. Copia de seguridad cifrada completa (si falla, no se borra nada).
+        rutas = self._copia_seguridad(actual)
+        # 3. Borrado en una sola transacción.
+        self._borrar(actual, pagos_ids, membresias_ids, "pagos_depurados", {
+            "corte": formato_fecha(corte), "motivo": motivo,
+            "pagos_borrados": vista.pagos, "valor_validos": vista.monto_validos,
+            "anulados_borrados": vista.anulados,
+            "membresias_borradas": vista.membresias,
+            "pagos_conservados": vista.pagos_conservados,
+            "excel": excel.name, "copia_seguridad": rutas[0] if rutas else "",
+        })
+        return ResultadoDepuracion(vista=vista, excel=excel,
+                                   copia_seguridad=rutas[0] if rutas else "")
+
+    # --- pagos de un solo cliente ----------------------------------------------------
+    def pagos_cliente(self, actual: UsuarioActual, clave: str, codigo: str) -> PagosCliente:
+        """Todos los pagos del cliente con ese código, del más reciente al más antiguo."""
+        self.comprobar_clave(actual, clave)
+        texto = (codigo or "").strip()
+        if not texto:
+            raise ErrorValidacion("Escriba el código del cliente.")
+        hoy = self.hoy()
+        with self._fabrica() as sesion:
+            cliente = None
+            if texto.isdigit() and len(texto) <= 6:
+                cliente = sesion.scalar(select(Cliente).where(Cliente.codigo == texto.zfill(6)))
+            if cliente is None:
+                raise ErrorValidacion(
+                    f"No se encontró ningún cliente con el código «{texto[:30]}».")
+            prefijo = self._configuracion.obtener("recibo_prefijo", sesion)
+            pagos = []
+            for p, plan, inicio, fin in sesion.execute(
+                select(Pago, Plan.nombre, Membresia.fecha_inicio, Membresia.fecha_fin)
+                .outerjoin(Membresia, Membresia.id == Pago.membresia_id)
+                .outerjoin(Plan, Plan.id == Membresia.plan_id)
+                .where(Pago.cliente_id == cliente.id)
+                .order_by(Pago.fecha_hora.desc(), Pago.id.desc())
+            ):
+                pagos.append(PagoDeCliente(
+                    id=p.id, fecha_hora=p.fecha_hora,
+                    recibo=numero_recibo(prefijo, p.consecutivo),
+                    concepto=CONCEPTOS[p.concepto],
+                    detalle=(f"{plan}: {formato_fecha(inicio)} al {formato_fecha(fin)}"
+                             if plan else ""),
+                    metodo=METODOS[p.metodo], monto=p.monto, anulado=p.anulado,
+                    membresia_id=p.membresia_id,
+                    borrable=p.fecha_hora.astimezone(cfg.ZONA_HORARIA).date() < hoy,
+                ))
+            return PagosCliente(cliente.id, cliente.codigo,
+                                f"{cliente.nombres} {cliente.apellidos}", pagos)
+
+    def vista_previa_cliente(self, actual: UsuarioActual, clave: str, cliente_id: int,
+                             pagos_ids: list[int]) -> VistaPreviaCliente:
+        self.comprobar_clave(actual, clave)
+        with self._fabrica() as sesion:
+            return self._vista_cliente(sesion, cliente_id, pagos_ids)
+
+    def borrar_pagos_cliente(self, actual: UsuarioActual, clave: str, cliente_id: int,
+                             pagos_ids: list[int], motivo: str) -> ResultadoBorradoCliente:
+        self.comprobar_clave(actual, clave)
+        motivo = " ".join((motivo or "").split())
+        if len(motivo) < 3:
+            raise ErrorValidacion("Escriba el motivo para borrar los pagos.")
+        with self._fabrica() as sesion:
+            vista = self._vista_cliente(sesion, cliente_id, pagos_ids)
+        excel = self._exportar(
+            f"pagos_borrados_cliente_{vista.codigo}",
+            f"Pagos borrados del cliente {vista.codigo}",
+            f"{vista.nombre} (código {vista.codigo})", vista.pagos_ids, vista.membresias_ids)
+        rutas = self._copia_seguridad(actual)
+        self._borrar(actual, vista.pagos_ids, vista.membresias_ids, "pagos_cliente_borrados", {
+            "cliente": vista.codigo, "motivo": motivo,
+            "pagos_borrados": vista.pagos, "valor_validos": vista.monto_validos,
+            "anulados_borrados": vista.anulados, "membresias_borradas": vista.membresias,
+            "vence_antes": formato_fecha(vista.vence_antes) if vista.vence_antes else "",
+            "vence_despues": formato_fecha(vista.vence_despues) if vista.vence_despues else "",
+            "excel": excel.name, "copia_seguridad": rutas[0] if rutas else "",
+        }, entidad_id=cliente_id)
+        return ResultadoBorradoCliente(vista=vista, excel=excel,
+                                       copia_seguridad=rutas[0] if rutas else "")
+
+    def _vista_cliente(self, sesion: Session, cliente_id: int,
+                       pagos_ids: list[int]) -> VistaPreviaCliente:
+        cliente = sesion.get(Cliente, cliente_id)
+        if cliente is None:
+            raise ErrorValidacion("El cliente no existe.")
+        elegidos = set(pagos_ids or [])
+        if not elegidos:
+            raise ErrorValidacion("Marque los pagos que quiere borrar.")
+        todos = sesion.execute(
+            select(Pago.id, Pago.membresia_id, Pago.monto, Pago.anulado, Pago.fecha_hora)
+            .where(Pago.cliente_id == cliente_id)
+        ).all()
+        if elegidos - {f.id for f in todos}:
+            raise ErrorValidacion("Algunos pagos marcados no son de este cliente.")
+        # Si se borra un pago de una membresía, se borra la membresía con todos sus pagos.
+        membresias = {f.membresia_id for f in todos
+                      if f.id in elegidos and f.membresia_id is not None}
+        borrar = [f for f in todos if f.id in elegidos or f.membresia_id in membresias]
+        hoy = self.hoy()
+        if any(f.fecha_hora.astimezone(cfg.ZONA_HORARIA).date() >= hoy for f in borrar):
+            raise ErrorValidacion(
+                "Los pagos de hoy no se borran: anúlelos desde la ficha del cliente. "
+                "Si marcó un pago de una mensualidad que también tiene un pago de hoy, "
+                "anule primero ese pago.")
+        fines = dict(sesion.execute(
+            select(Membresia.id, Membresia.fecha_fin)
+            .where(Membresia.cliente_id == cliente_id, Membresia.estado == "activa")
+        ).all())
+        antes = max(fines.values(), default=None)
+        despues = max((f for m, f in fines.items() if m not in membresias), default=None)
+        return VistaPreviaCliente(
+            cliente_id=cliente_id, codigo=cliente.codigo,
+            nombre=f"{cliente.nombres} {cliente.apellidos}",
+            pagos_ids=sorted(f.id for f in borrar),
+            agregados=len(borrar) - len(elegidos),
+            monto_validos=sum(f.monto for f in borrar if not f.anulado),
+            anulados=sum(1 for f in borrar if f.anulado),
+            membresias_ids=sorted(membresias), vence_antes=antes, vence_despues=despues,
+        )
+
+    # --- apoyo ------------------------------------------------------------------------
+    def _copia_seguridad(self, actual: UsuarioActual) -> list[str]:
+        """Copia cifrada completa antes de borrar. Si falla, no se borra nada."""
         copia = self._respaldar(actual)
         if not getattr(copia, "exitoso", False):
             raise ErrorValidacion(
                 "No se pudo hacer la copia de seguridad, así que no se borró nada. "
                 f"{getattr(copia, 'error', '')}".strip())
-        rutas = [str(getattr(e, "ruta", "")) for e in getattr(copia, "escrituras", [])
-                 if getattr(e, "exitoso", False)]
+        return [str(getattr(e, "ruta", "")) for e in getattr(copia, "escrituras", [])
+                if getattr(e, "exitoso", False)]
 
-        # 3. Borrado en una sola transacción.
-        ahora = self._reloj()
+    def _borrar(self, actual: UsuarioActual, pagos_ids: list[int], membresias_ids: list[int],
+                accion: str, detalle: dict, entidad_id: int | None = None) -> None:
+        """Borra en una sola transacción y deja la auditoría. La numeración de recibos
+        sigue después del mayor que haya existido."""
         with self._fabrica() as sesion:
             usuario_vigente(sesion, actual)
             maximo = sesion.scalar(select(func.max(Pago.consecutivo))) or 0
@@ -170,22 +354,11 @@ class ServicioDepuracion:
             for bloque in _bloques(membresias_ids):
                 sesion.execute(delete(Membresia).where(Membresia.id.in_(bloque)))
             auditoria.registrar(
-                sesion, "pagos_depurados", "pagos", usuario_id=actual.id, momento=ahora,
-                detalle={
-                    "corte": formato_fecha(corte), "motivo": motivo,
-                    "pagos_borrados": vista.pagos, "valor_validos": vista.monto_validos,
-                    "anulados_borrados": vista.anulados,
-                    "membresias_borradas": vista.membresias,
-                    "pagos_conservados": vista.pagos_conservados,
-                    "excel": excel.name, "copia_seguridad": rutas[0] if rutas else "",
-                    "siguiente_recibo": siguiente,
-                },
-            )
+                sesion, accion, "clientes" if entidad_id else "pagos", entidad_id=entidad_id,
+                usuario_id=actual.id, momento=self._reloj(),
+                detalle={**detalle, "siguiente_recibo": siguiente})
             sesion.commit()
-        return ResultadoDepuracion(vista=vista, excel=excel,
-                                   copia_seguridad=rutas[0] if rutas else "")
 
-    # --- apoyo ------------------------------------------------------------------------
     def _verificar(self, sesion: Session, actual: UsuarioActual, hash_guardado: str,
                    clave: str, mensaje: str) -> None:
         ahora = self._reloj()
@@ -263,13 +436,14 @@ class ServicioDepuracion:
                 ultimas[cliente_id] = (fin, mid)
         return {mid for _, mid in ultimas.values()}
 
-    def _exportar(self, corte: date, pagos_ids: list[int], membresias_ids: list[int]) -> Path:
+    def _exportar(self, nombre: str, titulo: str, descripcion: str, pagos_ids: list[int],
+                  membresias_ids: list[int]) -> Path:
         from gimnasio.reportes import exportar as exp
 
         carpeta = (self._carpeta or cfg.carpeta_datos()) / "depuraciones"
         carpeta.mkdir(parents=True, exist_ok=True)
         marca = self._reloj().astimezone(cfg.ZONA_HORARIA).strftime("%Y%m%d_%H%M%S")
-        ruta = carpeta / f"pagos_borrados_hasta_{corte:%Y%m%d}_{marca}.xlsx"
+        ruta = carpeta / f"{nombre}_{marca}.xlsx"
         with self._fabrica() as sesion:
             prefijo = self._configuracion.obtener("recibo_prefijo", sesion)
             filas = []
@@ -296,11 +470,10 @@ class ServicioDepuracion:
             filas.sort(key=lambda f: f[0])
             filas = [f[1:] for f in filas]
         total = sum(f[-1] for f in filas)
-        subtitulo = (f"Pagos hasta el {formato_fecha(corte)} · {len(filas)} pagos · "
-                     f"valor válido {pesos(total)} · {len(membresias_ids)} membresías terminadas "
-                     f"borradas con ellos")
+        subtitulo = (f"{descripcion} · {len(filas)} pagos · valor válido {pesos(total)} · "
+                     f"{len(membresias_ids)} membresías borradas con ellos")
         return exp.exportar_excel(
-            ruta, "Pagos borrados por depuración",
+            ruta, titulo,
             ("Fecha y hora", "Recibo", "Código", "Cliente", "Concepto", "Membresía", "Método",
              "Referencia", "Registró", "Estado", "Monto"),
             filas, totales=("Total", *[""] * 9, total), dinero={10}, subtitulo=subtitulo,

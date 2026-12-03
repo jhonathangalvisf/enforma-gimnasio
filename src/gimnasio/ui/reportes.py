@@ -287,7 +287,8 @@ class PantallaReportes(QWidget):
         elif "dias" in d.filtros:
             self.dias.setValue(30)
         if "rango" in d.filtros:
-            inicial = "Últimos 12 meses" if clave == "clientes_mensual" else "Este mes"
+            inicial = {"clientes_mensual": "Últimos 12 meses",
+                       "clientes_no_regresaron": "Mes anterior"}.get(clave, "Este mes")
             if not self._todos and d.solo_hoy_recepcion:
                 inicial = "Hoy"
             self.periodo.setCurrentIndex(PERIODOS.index(inicial))
