@@ -73,7 +73,7 @@ En la pantalla **Pagos**, pulse **Pagar casillero…** y escriba el código, doc
 
 ## Recibos
 
-Cada recibo tiene un **número consecutivo** (por ejemplo R-000123) que nunca se repite. Un recibo puede tener dos conceptos cuando la mensualidad y el casillero se pagan juntos; si después se anula uno de los dos, el recibo lo muestra como ANULADO y el total solo cuenta el otro. El recibo mide **10 cm de alto** (ancho de media carta) y trae el logo y los datos del gimnasio (NIT, dirección, teléfono), el cliente, el concepto, las fechas, el método, el valor, el saldo que quedó y quién atendió.
+Cada recibo tiene un **número consecutivo** (por ejemplo R-000123) que nunca se repite. Un recibo puede tener dos conceptos cuando la mensualidad y el casillero se pagan juntos; si después se anula uno de los dos, el recibo lo muestra como ANULADO y el total solo cuenta el otro. El recibo mide **21,5 × 9,5 cm**: un tercio de hoja carta, así de cada hoja salen 3 recibos. Trae el logo y los datos del gimnasio (NIT, dirección, teléfono), el cliente, el concepto, las fechas, el método, el valor, el saldo que quedó y quién atendió.
 
 Al registrar cualquier pago (renovación, inscripción, mensualidad con casillero o solo casillero) el recibo se **imprime solo** en la **impresora predeterminada** de Windows. Para que salga en otra impresora, márquela como predeterminada en Windows (Configuración → Impresoras y escáneres). Si no hay impresora o no responde, el programa avisa y abre el PDF para imprimirlo a mano.
 

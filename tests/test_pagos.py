@@ -575,9 +575,9 @@ def test_recibo_de_mensualidad_muestra_datos_y_nueva_vigencia(
 
 
 
-def test_recibo_de_10_cm_de_alto_solo_con_el_logo(servicios, admin, mensual, cliente,
+def test_recibo_de_21_5_por_9_5_cm_solo_con_el_logo(servicios, admin, mensual, cliente,
                                                   monkeypatch):
-    """El recibo mide 10 cm de alto, lleva el logo sin repetir el nombre del gimnasio y,
+    """El recibo mide 21,5 × 9,5 cm (un tercio de hoja carta), lleva el logo sin repetir el nombre del gimnasio y,
     en un pago que no es mensualidad, dice hasta cuándo está al día el cliente."""
     import re
 
@@ -598,6 +598,7 @@ def test_recibo_de_10_cm_de_alto_solo_con_el_logo(servicios, admin, mensual, cli
     for pago_id in (m.pago.id, otro.id):
         pdf = servicios.pagos.generar_recibo(admin, pago_id).read_bytes()
         caja = re.search(rb"/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]", pdf)
-        assert caja and abs(float(caja.group(2)) - 100 * mm) < 0.5
+        assert caja and abs(float(caja.group(1)) - 215 * mm) < 0.5
+        assert abs(float(caja.group(2)) - 95 * mm) < 0.5
     assert "Enforma" not in escrito
     assert f"Hasta el {m.fecha_fin:%d/%m/%Y} (este pago no la cambia)" in escrito

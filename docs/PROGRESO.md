@@ -14,6 +14,7 @@
 
 - **Plan sugerido Mensual para todos** (pedido del 03/12): `proponer_membresia` ya no repite el último plan del cliente (los vencidos e inactivos que pagaron Año seguían saliendo con Año); siempre propone Mensual y el plan solo cambia a mano. Prueba en `tests/test_plan_predeterminado.py`.
 - **Pagar SOLO el casillero desde la ventana de la mensualidad** (pedido del 03/12): casilla «Pagar SOLO el casillero» en `DialogoMembresia` (Recepción F2, lista de Clientes y ficha; no en la inscripción). Apaga plan, fechas y precio de la mensualidad, cobra el valor del casillero, renueva el que tiene o asigna uno libre y saca su propio recibo. Servicio `casilleros.solo_casillero` (con clave de administrador para Recepción, auditado). Pruebas en `tests/test_mensualidad_casillero.py` y `tests/test_ui_mensualidad_casillero.py`.
+- **Recibo de 21,5 × 9,5 cm** (pedido del 03/12: un tercio de hoja carta, 3 recibos por hoja): antes 14 × 10 cm. `reportes/recibo.py` con dos columnas: a la izquierda cliente, conceptos, método y quién atendió; a la derecha el número del recibo, la nueva vigencia y el valor. Se imprime igual en PDF y directo a la impresora (la hoja se pide a la impresora con ese tamaño exacto). Si trae muchos conceptos, la hoja crece lo justo.
 
 ### Decisiones
 - Sin migración: las membresías y casilleros ya registrados conservan su fecha de vencimiento; el cambio aplica a los pagos nuevos.
