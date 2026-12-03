@@ -172,3 +172,12 @@ def test_dialogo_ayuda_no_es_modal(qapp, servicios, admin):
     d = DialogoAyuda(servicios, admin, "reportes")
     assert not d.isModal()
     assert d.windowTitle() == "Ayuda — Reportes"
+
+
+def test_imprimir_guia_de_recepcion(qapp, servicios, recepcion):
+    """Fase 12: la guía con letra grande se crea desde Ayuda, también para Recepción."""
+    pantalla = PantallaAyuda(servicios, recepcion)
+    assert pantalla.boton_guia.text() == "Imprimir guía de Recepción"
+    ruta = pantalla.imprimir_guia(abrir=False)
+    assert ruta is not None and ruta.exists() and ruta.read_bytes().startswith(b"%PDF")
+    pantalla.deleteLater()

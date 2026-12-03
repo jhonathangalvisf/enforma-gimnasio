@@ -43,6 +43,13 @@ def test_pestana_probar_e_importar(qapp, servicios, admin, db3, monkeypatch):  #
     assert "Importación guardada" in pestana.resumen.toPlainText()
     assert not pestana.boton_importar.isEnabled()
     assert "ya se importaron" in pestana.estado.text()
+
+    # Fase 12: comparar con el programa anterior (se puede repetir; no guarda nada).
+    pestana.comparar()
+    texto = pestana.resumen.toPlainText()
+    assert "Todo coincide." in texto and "Coinciden en todo: 4" in texto
+    assert pestana.comparacion.ruta_informe.exists() and pestana.boton_informe.isEnabled()
+    assert pestana._ruta_informe == pestana.comparacion.ruta_informe
     pantalla.deleteLater()
 
 

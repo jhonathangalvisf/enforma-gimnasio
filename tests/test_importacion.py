@@ -318,3 +318,72 @@ def test_carpeta_inexistente_explica_que_hacer(servicios, admin, tmp_path):
         servicios.importacion.importar(admin, f'"{tmp_path / "no_existe"}"')
     with pytest.raises(ErrorValidacion, match="Elija la carpeta"):
         servicios.importacion.importar(admin, '  ""  ')
+
+
+# --- comparar con el programa anterior (Fase 12) -------------------------------------
+def test_comparar_justo_despues_de_importar_coincide(servicios, admin, fabrica, db3):
+    con_copias(servicios, admin)
+    servicios.importacion.importar(admin, db3, guardar=True)
+    antes = contar(fabrica, Cliente)
+    r = servicios.importacion.comparar(admin, db3)
+    assert contar(fabrica, Cliente) == antes  # no guarda nada
+    assert (r.clientes_anterior, r.encontrados, r.faltan, r.solo_en_nuevo) == (4, 4, 0, 0)
+    assert r.con_diferencias == 0 and r.coinciden == 4 and r.diferencias == []
+    assert r.casilleros_anterior == r.casilleros_nuevo == 2
+    assert r.asistencias_nuevo == 2 and r.al_dia_anterior == r.al_dia_nuevo
+    libro = load_workbook(r.ruta_informe)
+    assert libro.sheetnames == ["Resumen", "Diferencias", "Avisos"]
+    assert libro["Diferencias"].max_row == 1 and libro["Avisos"].max_row == 1
+    with fabrica() as s:
+        detalle = json.loads(s.scalar(select(Auditoria.detalle_json).where(
+            Auditoria.accion == "comparacion_programa_anterior")))
+    assert detalle == {"carpeta": str(db3), "clientes": 4, "con_diferencias": 0, "faltan": 0}
+
+
+def test_comparar_muestra_cambios_y_faltantes(servicios, admin, fabrica, sesion, db3):
+    con_copias(servicios, admin)
+    servicios.importacion.importar(admin, db3, guardar=True)
+    with fabrica() as s:
+        ana = s.scalar(select(Cliente).where(Cliente.codigo == "000001"))
+        marta = s.scalar(select(Cliente).where(Cliente.codigo == "000245"))
+        carlos = s.scalar(select(Cliente).where(Cliente.codigo == "000003"))
+        # Ana renovó en el sistema nuevo: vence después (aviso, no diferencia).
+        membresia = s.scalar(select(Membresia).where(Membresia.cliente_id == ana.id))
+        membresia.fecha_fin = date(2027, 1, 15)
+        # A Marta le cambiaron el nombre y la inactivaron.
+        marta.nombres, marta.estado = "Martha", "inactivo"
+        # Carlos dejó el casillero.
+        asignacion = s.scalar(select(CasilleroAsignacion).where(
+            CasilleroAsignacion.cliente_id == carlos.id))
+        asignacion.fecha_liberacion = asignacion.fecha_asignacion
+        s.commit()
+    nuevo_cliente(sesion, 900, documento="1099000900")  # inscrito solo en el nuevo
+    sesion.commit()
+
+    r = servicios.importacion.comparar(admin, db3)
+    vistos = {(d.codigo, d.aspecto, d.gravedad) for d in r.diferencias}
+    assert ("000001", "Vencimiento", "Aviso") in vistos
+    assert ("000245", "Nombre", "Diferencia") in vistos
+    assert ("000245", "Estado", "Diferencia") in vistos
+    assert ("000003", "Casillero", "Diferencia") in vistos
+    casillero = next(d for d in r.diferencias if d.aspecto == "Casillero")
+    assert (casillero.programa_anterior, casillero.sistema_nuevo) == ("1", "Sin casillero")
+    assert r.con_diferencias == 2 and r.coinciden == 2 and r.solo_en_nuevo == 1
+    # Las diferencias van antes que los avisos.
+    assert r.diferencias[0].gravedad == "Diferencia" and r.diferencias[-1].gravedad == "Aviso"
+
+
+def test_comparar_sin_importar_dice_que_faltan(servicios, admin, db3):
+    r = servicios.importacion.comparar(admin, db3)
+    assert r.faltan == 4 and r.encontrados == 0 and r.con_diferencias == 4
+    assert "No están en el sistema nuevo: 4" in r.texto
+
+
+def test_comparar_permisos_y_carpeta(servicios, admin, recepcion, db3, tmp_path):
+    with pytest.raises(ErrorPermiso):
+        servicios.importacion.comparar(recepcion, db3)
+    with pytest.raises(ErrorValidacion, match="Elegir carpeta"):
+        servicios.importacion.comparar(admin, tmp_path / "no_existe")
+    original = (db3 / "ENCLIE.DBF").read_bytes()
+    servicios.importacion.comparar(admin, f'"{db3}"')
+    assert (db3 / "ENCLIE.DBF").read_bytes() == original  # la carpeta original no se toca

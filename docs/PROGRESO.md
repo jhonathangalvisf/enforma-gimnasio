@@ -1,5 +1,26 @@
 # Progreso
 
+## Fase 12 — Cierre del proyecto ✅ (03/12/2026, versión 1.1.9)
+
+### Qué decidió el dueño
+- La Fase 12 del plan era la huella dactilar (opcional). El dueño eligió **«Solo cierre, huella después»**: el gimnasio **no tiene lector de huella** y no se usará por ahora. No se hizo nada de huella; la tabla `biometria` sigue reservada y `clientes.autoriza_biometria_en` sin uso.
+- Las copias al USB o disco externo ya existían desde la Fase 9 (Copias de seguridad → Elegir disco externo y «Copiar a otro disco»), así que no se repitieron.
+
+### Qué se hizo
+- **Guía impresa de Recepción** (`reportes/guia_recepcion.py`): PDF tamaño carta con letra grande (15 pt, títulos de 19 y 26 pt) pensado para personas mayores: cómo registrar un ingreso, los tres colores en recuadros de color, qué hacer cuando sale rojo (F2, F5, F3), otros casos (F6, ya entró hoy, invitados, tamaño de letra), tabla de teclas y un aviso final («no apague el computador, llame al administrador»). Usa los parámetros actuales (`dias_por_vencer` y `asistencia_duplicada`) y el logo. Se crea con `ServicioReportes.guia_recepcion` (permiso `ayuda`, también Recepción) en `<datos>/reportes/guia_recepcion.pdf`, desde el botón **«Imprimir guía de Recepción»** de la pantalla Ayuda, y se abre en el visor de PDF.
+- **Comparar con el programa anterior** (`servicios/comparacion_importacion.py`, `ServicioImportacion.comparar`): botón en Configuración → Importar datos. Copia de nuevo los .DBF a `<datos>/importaciones/<fecha>/origen/` (no toca la carpeta original), los lee y compara por código con la base **sin guardar nada** (solo la auditoría `comparacion_programa_anterior`). Revisa: que el cliente exista, nombre (sin tildes ni mayúsculas), documento, activo/inactivo, vencimiento de la mensualidad (última membresía no anulada) y casillero ocupado. Resume clientes al día, casilleros ocupados y asistencias de los dos programas. Informe Excel con hojas **Resumen**, **Diferencias** y **Avisos**. Se puede repetir durante las semanas en paralelo.
+- Ayuda actualizada: `configuracion.md` (Comparar con el programa anterior), `inicio.md` y `recepcion.md` (guía impresa).
+- Pruebas nuevas: `tests/test_guia_recepcion.py` (textos con los parámetros, PDF con y sin logo dañado, servicio), cuatro en `tests/test_importacion.py` (todo coincide tras importar, cambios y faltantes, sin importar, permisos y carpeta original intacta), y en las pruebas de pantallas (botón de la guía para Recepción, comparar desde la pestaña). **650 pruebas pasan.**
+
+### Decisiones
+- **Diferencia** = conviene revisar (falta el cliente, otro nombre/documento/estado/casillero, vence **antes** en el sistema nuevo). **Aviso** = cambio normal (vence **después** porque renovó en el sistema nuevo, documento «Sin documento» completado o pendiente). Los inscritos solo en el sistema nuevo se cuentan, pero no son diferencia.
+- Solo el administrador compara (mismo permiso `importar_datos`). La guía no tiene datos de clientes, así que no se audita.
+- Sin migración.
+
+### Pendientes
+- Huella dactilar: cuando el dueño compre un lector (revisar antes SDK para Windows 10/11 y que permita guardar plantillas en nuestra base). La especificación (sección 11) sigue vigente.
+- Lista de verificación del dueño (sección 4 de `docs/PLAN_Y_PROMPTS.md`): la hace el dueño en el gimnasio.
+
 ## Mensualidad por mes calendario ✅ (03/12/2026)
 
 ### Qué pidió el dueño

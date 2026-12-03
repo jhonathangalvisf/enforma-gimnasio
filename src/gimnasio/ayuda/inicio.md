@@ -73,6 +73,10 @@ Si nadie toca el teclado ni el ratón durante un tiempo (15 minutos por defecto)
 - Las fechas se escriben y se muestran como **dd/mm/aaaa** (por ejemplo 05/03/2026) y en hora de Colombia.
 - Los valores se muestran en pesos sin decimales, por ejemplo **$ 85.000**.
 
+## Guía impresa para Recepción
+
+En **Ayuda**, el botón **Imprimir guía de Recepción** crea una hoja con **letra grande** que explica lo esencial de la entrada: cómo registrar un ingreso, qué significa cada color, qué hacer cuando sale rojo y las teclas. Se abre en el visor de PDF para imprimirla y dejarla al lado del computador. Usa los parámetros actuales (por ejemplo, los días para «por vencer»): si los cambia en Configuración, vuelva a imprimirla.
+
 ## Cómo usar esta ayuda
 
 - Elija un tema en la lista de la izquierda.
