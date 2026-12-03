@@ -13,7 +13,7 @@ from gimnasio.db.engine import crear_fabrica_sesiones
 from gimnasio.modelos import Auditoria, Membresia, Pago
 from gimnasio.servicios.clientes import DatosCliente, Vigencia
 from gimnasio.servicios.errores import ErrorPermiso, ErrorValidacion
-from gimnasio.servicios.pagos import DatosPago, FiltrosPagos
+from gimnasio.servicios.pagos import DatosPago, FiltrosPagos, calcular_fecha_fin
 
 HOY = date(2026, 11, 26)
 CLAVE_COPIAS = "copias-Enforma-2026"
@@ -48,7 +48,8 @@ def historial(servicios, admin, recepcion, mensual, reloj):
                                             pago=DatosPago(100_000))
         servicios.pagos.registrar_membresia(recepcion, b, mensual.id, fecha_inicio=servicios.pagos.hoy(),
                                             pago=DatosPago(100_000, "tarjeta", "T1"))
-        reloj.avanzar(days=30)
+        hoy = servicios.pagos.hoy()  # el mes siguiente empieza el día después del vencimiento
+        reloj.avanzar(days=(calcular_fecha_fin(hoy, 30) - hoy).days + 1)
     reloj.ahora = inicio
     return a, b
 

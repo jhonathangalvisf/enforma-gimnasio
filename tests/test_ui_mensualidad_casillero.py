@@ -165,3 +165,44 @@ def test_pagar_casillero_cliente_no_encontrado(qapp, servicios, recepcion, monke
     p = PantallaPagos(servicios, recepcion, pedir=lambda *_: "999999")
     assert p.pagar_casillero(lambda _d: 1) is None
     assert "No se encontró" in errores[0]
+
+
+def test_renovar_solo_el_casillero(qapp, servicios, recepcion, admin, plan, libres):
+    """03/12/2026: el afiliado no viene este mes pero deja su casillero reservado: en la
+    ventana de la mensualidad marca «Pagar SOLO el casillero» y sale su recibo."""
+    from gimnasio.servicios.pagos import DatosPago
+
+    c = servicios.clientes.registrar(admin, datos()).id
+    primera = servicios.pagos.registrar_membresia(admin, c, plan.id, pago=DatosPago(120_000))
+    servicios.casilleros.asignar(admin, libres["M-1"], c, dias=30)  # vence 25/12/2026
+    d = DialogoMembresia(servicios, recepcion, c)
+    rutas = []
+    d.abrir = rutas.append
+    assert d.solo_casillero is not None and not d.solo_casillero.isChecked()
+    d.solo_casillero.setChecked(True)
+    assert not d.casillero.isCheckable() and d.casillero.monto.isEnabled()
+    assert not d.campo_plan.isEnabled() and not d.campo_inicio.isEnabled()
+    d.casillero.monto.setValue(20_000)
+    assert d.pago.monto.value() == 20_000 and d.boton_guardar.text() == "Pagar casillero"
+    d.guardar()
+    assert d.result() == 1 and d.resultado is None
+    r = d.resultado_casillero
+    assert r.numero == "M-1" and str(r.vence) == "2027-01-25" and r.pago.monto == 20_000
+    assert [p.name for p in rutas] == [f"{r.pago.recibo}.pdf"]
+    recibo = servicios.pagos.datos_recibo(recepcion, r.pago.id)
+    assert recibo.monto == 20_000 and "Casillero M-1" in recibo.detalle
+    # La mensualidad no cambió.
+    assert servicios.clientes.obtener_ficha(admin, c).fecha_fin == primera.fecha_fin
+    # Al desmarcar vuelve a cobrar la mensualidad.
+    d2 = DialogoMembresia(servicios, recepcion, c)
+    d2.solo_casillero.setChecked(True)
+    d2.solo_casillero.setChecked(False)
+    assert d2.campo_plan.isEnabled() and d2.casillero.isCheckable() and d2.casillero.isChecked()
+    assert d2.pago.monto.value() == 120_000
+
+
+def test_inscripcion_no_ofrece_solo_casillero(qapp, servicios, recepcion, admin, plan, libres):
+    c = servicios.clientes.registrar(admin, datos()).id
+    d = DialogoMembresia(servicios, recepcion, c, titulo="Inscripción: pagar mensualidad",
+                         permite_solo_casillero=False)
+    assert d.solo_casillero is None

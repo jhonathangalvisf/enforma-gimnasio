@@ -42,7 +42,7 @@ from gimnasio.servicios.clientes import NOMBRES_VIGENCIA, SEXOS, Vigencia, calcu
 from gimnasio.servicios.configuracion import ServicioConfiguracion
 from gimnasio.servicios.errores import ErrorValidacion
 from gimnasio.servicios.pagos import (
-    DatosPago, MembresiaRegistrada, PagoRegistrado, ServicioPagos,
+    DatosPago, MembresiaRegistrada, PagoRegistrado, ServicioPagos, calcular_fecha_fin,
 )
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, exigir
 from gimnasio.servicios.sesion import Reloj, usuario_vigente
@@ -515,7 +515,7 @@ class ServicioCasilleros:
                 vence_actual = asignacion.fecha_vencimiento
                 if vence_actual is not None and vence_actual >= hoy:
                     inicio = vence_actual + timedelta(days=1)
-        return Propuesta(inicio, dias, inicio + timedelta(days=dias - 1), precio, vence_actual)
+        return Propuesta(inicio, dias, calcular_fecha_fin(inicio, dias), precio, vence_actual)
 
     def asignar(
         self, actual: UsuarioActual, casillero_id: int, cliente_id: int, *,
@@ -550,7 +550,7 @@ class ServicioCasilleros:
         casillero = self._casillero(sesion, casillero_id)
         cliente = self._cliente(sesion, cliente_id)
         self._validar_asignacion(sesion, casillero, cliente)
-        vence = inicio + timedelta(days=dias - 1)
+        vence = calcular_fecha_fin(inicio, dias)
         asignacion = CasilleroAsignacion(
             casillero_id=casillero.id, cliente_id=cliente.id, fecha_asignacion=ahora,
             fecha_vencimiento=vence, asignado_por=actual.id,
@@ -618,7 +618,7 @@ class ServicioCasilleros:
             fecha_inicio = (anterior + timedelta(days=1)
                             if anterior is not None and anterior >= hoy else hoy)
         inicio, dias = self._periodo(sesion, fecha_inicio, dias, renovacion=True)
-        vence = inicio + timedelta(days=dias - 1)
+        vence = calcular_fecha_fin(inicio, dias)
         anterior = asignacion.fecha_vencimiento
         if anterior is not None and vence <= anterior:
             raise ErrorValidacion(
@@ -689,6 +689,43 @@ class ServicioCasilleros:
         self._pagos.autorizaciones.gastar(autorizacion)
         return MensualidadConCasillero(membresia, resultado, membresia.pago.recibo,
                                        membresia.pago.id)
+
+    def solo_casillero(
+        self, actual: UsuarioActual, cliente_id: int, *, pago: DatosPago,
+        casillero: CasilleroEnRecibo, autorizacion: Autorizacion | None = None,
+    ) -> AsignacionRegistrada | RenovacionRegistrada:
+        """Pagar SOLO el casillero desde la ventana de la mensualidad (decisión del
+        03/12/2026): el afiliado que no va a venir pero quiere dejar su casillero
+        reservado. Renueva el que tiene o asigna uno libre, con su recibo; la vigencia de
+        la membresía no cambia. Recepción necesita la clave de un administrador."""
+        exigir(actual, Permiso.REGISTRAR_PAGOS)
+        exigir(actual, Permiso.ASIGNAR_CASILLERO)
+        admin = self._pagos.autorizaciones.verificar(
+            actual, autorizacion, PARA_PAGO, PARA_INSCRIPCION, PARA_ACTIVACION)
+        if pago is None:
+            raise ErrorValidacion("Registre el pago del casillero.")
+        if (casillero.casillero_id is None) == (casillero.asignacion_id is None):
+            raise ErrorValidacion("Elija el casillero.")
+        pago_casillero = DatosPago(casillero.monto, pago.metodo, pago.referencia)
+        ahora = self._reloj()
+        with self._fabrica() as sesion:
+            usuario_vigente(sesion, actual)
+            if casillero.asignacion_id is not None:
+                asignacion = self._asignacion_activa_por_id(sesion, casillero.asignacion_id)
+                if asignacion.cliente_id != cliente_id:
+                    raise ErrorValidacion("Ese casillero no es de este cliente.")
+                resultado = self._renovar_en_sesion(
+                    sesion, actual, asignacion.id, casillero.fecha_inicio, casillero.dias,
+                    pago_casillero, ahora)
+            else:
+                resultado = self._asignar_en_sesion(
+                    sesion, actual, casillero.casillero_id, cliente_id, casillero.fecha_inicio,
+                    casillero.dias, pago_casillero, ahora)
+            registrar_uso(sesion, actual, admin, "pago solo del casillero", ahora,
+                          recibo=resultado.pago.recibo)
+            sesion.commit()
+        self._pagos.autorizaciones.gastar(autorizacion)
+        return resultado
 
     def corregir_vencimiento(
         self, actual: UsuarioActual, asignacion_id: int, vence: date, motivo: str

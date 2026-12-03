@@ -25,16 +25,18 @@ Si quien trabaja es administrador, no se le pide nada.
 
 - Un **plan** es lo que se vende: por ejemplo Mensual (30 días), Quincenal (15), Trimestral (90) o Día (1). El administrador los crea y les pone precio en [Configuración](tema:configuracion) → Planes.
 - Una **membresía** es un plan vendido a un cliente, con fecha de inicio y de vencimiento.
-- El vencimiento se calcula solo: **inicio + días del plan − 1**. Por ejemplo, un plan de 30 días que empieza el 01/03/2026 vence el 30/03/2026, y el cliente puede entrar hasta ese día inclusive.
+- El vencimiento se calcula solo. Los planes de **30 días** (y sus múltiplos: 60, 90, 180, 360) y el de **365** duran **meses completos del calendario**: vencen el día anterior al mismo día del mes siguiente. Por ejemplo, si paga el 03/12/2026 vence el 02/01/2027, sin importar si el mes tiene 30 o 31 días. Si ese día no existe (paga el 31/01), vence el último día del mes (28/02, o 29/02 en año bisiesto).
+- Los demás planes (Semana, Quincena, Día…) se cuentan por días: **inicio + días del plan − 1**. El cliente puede entrar hasta el día de vencimiento inclusive.
 
 ## Vender o renovar una membresía
 
 1. Abra la ficha del cliente y vaya a la pestaña **Membresías** y pulse **Renovar membresía (Ctrl+R)**. También puede hacerlo desde la lista de [Clientes](tema:clientes): seleccione al cliente y pulse **Renovar membresía** (o clic derecho → Renovar membresía). Desde Recepción, con el cliente en la tarjeta, presione **Renovar ahora (F2)**.
 2. **Siempre se pide la clave de un administrador antes de abrir la ventana**, también si el programa está abierto con un usuario administrador. Si la clave no es correcta o pulsa Cancelar, no se abre nada. Esa misma clave sirve para el cobro: no se vuelve a pedir al registrar.
-3. Ya viene elegido el último plan del cliente; si no tiene uno (cliente nuevo o traído del programa anterior), viene **Mensual**. Cambie el plan a mano solo si el cliente quiere otro.
+3. Siempre viene elegido el plan **Mensual**, para todos los clientes (al día, vencidos o inactivos), aunque antes hayan pagado otro plan. Cambie el plan a mano solo si el cliente quiere otro.
 4. Revise la fecha en que **inicia**. Debajo aparece hasta cuándo **vence**.
 5. En **Pago completo** el **monto** ya trae el valor total del plan y no se puede cambiar (no se reciben abonos). Elija el **método** (efectivo, tarjeta o transferencia) y la **referencia** (obligatoria con tarjeta o transferencia: el número de aprobación o de la transacción).
 6. Si el cliente también paga el **casillero**, marque **Pagar también el casillero (en el mismo recibo)**: si ya tiene uno, se renueva; si no, elija a mano uno libre de su zona. Ponga los días y el valor.
+   - Si el cliente **no va a venir** este mes pero quiere dejar su casillero reservado, marque **Pagar SOLO el casillero**: el plan y las fechas de la mensualidad se apagan, se cobra solo el valor del casillero, sale su recibo y la vigencia de la membresía no cambia.
 7. Pulse **Registrar**. Si dejó marcada la casilla **Imprimir el recibo al guardar**, el recibo sale **directo en la impresora predeterminada** de Windows (no hay que abrir el PDF).
 
 ### Mensualidad y casillero en un solo recibo
@@ -64,11 +66,14 @@ En la pestaña **Pagos** de la ficha, **Pagar mensualidad…** abre la renovaci�
 
 ### Pagar solo el casillero
 
+Desde la ventana de la mensualidad (Recepción **F2**, la lista de Clientes o la ficha): marque **Pagar SOLO el casillero**.
+
+
 En la pantalla **Pagos**, pulse **Pagar casillero…** y escriba el código, documento o nombre del cliente. Si no tiene casillero, elija **a mano** uno libre de su zona; si ya tiene uno, se renueva. Ponga los días y el valor y pulse el botón de guardar. Sale un recibo propio con el **siguiente número consecutivo**. También se puede hacer desde [Casilleros](tema:casilleros) o desde la pestaña Casillero de la ficha.
 
 ## Recibos
 
-Cada recibo tiene un **número consecutivo** (por ejemplo R-000123) que nunca se repite. Un recibo puede tener dos conceptos cuando la mensualidad y el casillero se pagan juntos; si después se anula uno de los dos, el recibo lo muestra como ANULADO y el total solo cuenta el otro. El recibo mide **10 cm de alto** (ancho de media carta) y trae el logo y los datos del gimnasio (NIT, dirección, teléfono), el cliente, el concepto, las fechas, el método, el valor, el saldo que quedó y quién atendió.
+Cada recibo tiene un **número consecutivo** (por ejemplo R-000123) que nunca se repite. Un recibo puede tener dos conceptos cuando la mensualidad y el casillero se pagan juntos; si después se anula uno de los dos, el recibo lo muestra como ANULADO y el total solo cuenta el otro. El recibo mide **21,5 × 9,5 cm**: un tercio de hoja carta, así de cada hoja salen 3 recibos. Trae el logo y los datos del gimnasio (NIT, dirección, teléfono), el cliente, el concepto, las fechas, el método, el valor, el saldo que quedó y quién atendió.
 
 Al registrar cualquier pago (renovación, inscripción, mensualidad con casillero o solo casillero) el recibo se **imprime solo** en la **impresora predeterminada** de Windows. Para que salga en otra impresora, márquela como predeterminada en Windows (Configuración → Impresoras y escáneres). Si no hay impresora o no responde, el programa avisa y abre el PDF para imprimirlo a mano.
 

@@ -5,6 +5,7 @@ sin precio."""
 from __future__ import annotations
 
 import os
+from datetime import date
 
 import pytest
 
@@ -125,7 +126,7 @@ def test_planes_del_gimnasio_a_1_peso_se_pueden_cobrar(qapp, servicios, admin, c
     d.guardar()
     assert d.result() == 1 and d.resultado.pago.monto == 1
     m = servicios.clientes.obtener_ficha(admin, cliente).membresias[0]
-    assert m.plan == "Semestre" and (m.fecha_fin - m.fecha_inicio).days == 179
+    assert m.plan == "Semestre" and m.fecha_fin == date(2027, 5, 25)  # 6 meses desde 26/11
     d.close()
 
 

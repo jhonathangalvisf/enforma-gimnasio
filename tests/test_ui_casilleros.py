@@ -115,7 +115,7 @@ def test_renovar_y_liberar_desde_la_pantalla(qapp, servicios, recepcion, admin, 
 
     p.ejecutar = renovar
     fila_de(p, "004")
-    assert p.renovar() and p.seleccionado().vence == date(2027, 1, 24)
+    assert p.renovar() and p.seleccionado().vence == date(2027, 1, 25)
 
     def liberar(d):
         assert isinstance(d, DialogoLiberarCasillero)
@@ -217,7 +217,7 @@ def test_recepcion_muestra_casillero_vencido(qapp, servicios, recepcion, admin, 
     plan = servicios.planes.crear(admin, "Mensual", 30, 100_000)
     servicios.pagos.registrar_membresia(admin, marta, plan.id, pago=DatosPago(100_000))
     servicios.casilleros.asignar(admin, catalogo["004"], marta,
-                                 fecha_inicio=HOY - timedelta(days=50), dias=30)
+                                 fecha_inicio=HOY - timedelta(days=51), dias=30)
     r = PantallaRecepcion(servicios, recepcion)
     codigo = servicios.clientes.obtener_ficha(admin, marta).codigo
     r.campo.setText(codigo)

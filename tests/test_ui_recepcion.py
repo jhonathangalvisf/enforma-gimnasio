@@ -15,7 +15,7 @@ from PySide6.QtCore import QSettings, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from gimnasio.servicios.clientes import DatosCliente  # noqa: E402
-from gimnasio.servicios.pagos import DatosPago  # noqa: E402
+from gimnasio.servicios.pagos import DatosPago, calcular_fecha_fin  # noqa: E402
 from gimnasio.ui.asistencia import PantallaAsistencia  # noqa: E402
 from gimnasio.ui.cliente_ficha import PESTANA_ALERTAS, DialogoAlerta, DialogoFicha  # noqa: E402
 from gimnasio.ui.recepcion import DialogoAutorizacion, PantallaRecepcion  # noqa: E402
@@ -108,7 +108,7 @@ def test_f2_renueva_por_adelantado_a_cliente_al_dia(qapp, pantalla, servicios, a
 
     monkeypatch.setattr(DialogoMembresia, "exec", ejecutar)
     QTest.keyClick(pantalla.campo, Qt.Key.Key_F2)
-    nuevo_fin = m.fecha_fin + timedelta(30)
+    nuevo_fin = calcular_fecha_fin(m.fecha_fin + timedelta(1), 30)  # un mes más
     assert f"Vence el {nuevo_fin:%d/%m/%Y}" in pantalla.tarjeta.detalle.text()
     assert servicios.asistencia.resumen_del_dia(admin).asistentes == 1  # sin otro ingreso
     assert qapp.focusWidget() is pantalla.campo

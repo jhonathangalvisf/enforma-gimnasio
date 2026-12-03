@@ -99,8 +99,8 @@ def test_codigo_sin_ceros_y_qr(servicios, recepcion, admin, cliente, mensual):
 
 @pytest.mark.parametrize("dias_atras, mensaje", [
     (25, "Tu plan vence el 30/11/2026 (faltan 4 días)."),
-    (28, "Tu plan vence el 27/11/2026 (falta 1 día)."),
-    (29, "Tu plan vence hoy, 26/11/2026."),
+    (29, "Tu plan vence el 27/11/2026 (falta 1 día)."),
+    (30, "Tu plan vence hoy, 26/11/2026."),  # inicia 27/10: mes calendario
 ])
 def test_amarillo_por_vencer(servicios, recepcion, admin, cliente, mensual, dias_atras, mensaje):
     membresia(servicios, admin, cliente.id, mensual, HOY - timedelta(days=dias_atras))
@@ -133,7 +133,7 @@ def test_rojo_vencido_se_guarda_como_rechazo(servicios, recepcion, admin, client
     r = servicios.asistencia.registrar_ingreso(recepcion, cliente.codigo)
     assert r.estado == RECHAZADO and r.asistencia_id
     assert r.tarjeta.color == ROJO and r.tarjeta.resultado == "vencido"
-    assert r.tarjeta.mensaje == "Tu plan venció el 15/11/2026 (hace 11 días)."
+    assert r.tarjeta.mensaje == "Tu plan venció el 16/11/2026 (hace 10 días)."
     resumen = servicios.asistencia.resumen_del_dia(recepcion)
     assert resumen.asistentes == 0 and resumen.rechazados == 1
     assert [f.resultado for f in resumen.ultimos] == ["vencido"]
@@ -160,10 +160,10 @@ def test_membresia_futura_no_permite_entrar(servicios, recepcion, admin, cliente
 
 def test_renovacion_anticipada_cuenta_dias_encadenados(servicios, recepcion, admin, cliente,
                                                        mensual):
-    membresia(servicios, admin, cliente.id, mensual, HOY - timedelta(days=27))  # vence 28/11
-    membresia(servicios, admin, cliente.id, mensual, None)  # inicia 29/11
+    membresia(servicios, admin, cliente.id, mensual, HOY - timedelta(days=27))  # inicia 30/10, vence 29/11
+    membresia(servicios, admin, cliente.id, mensual, None)  # inicia 30/11, vence 29/12
     t = servicios.asistencia.tarjeta(recepcion, cliente.id)
-    assert t.color == VERDE and t.fecha_fin == date(2026, 12, 28) and t.inicio_futuro is None
+    assert t.color == VERDE and t.fecha_fin == date(2026, 12, 29) and t.inicio_futuro is None
 
 
 def test_cumpleanos_y_alertas(servicios, recepcion, admin, mensual):

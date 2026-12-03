@@ -54,12 +54,47 @@ def auditorias(fabrica, accion):
     (date(2026, 11, 1), 30, date(2026, 11, 30)),
     (date(2026, 11, 26), 1, date(2026, 11, 26)),       # plan de un día: vence el mismo día
     (date(2026, 11, 20), 15, date(2026, 12, 4)),
-    (date(2026, 12, 15), 30, date(2027, 1, 13)),        # cruza el año
-    (date(2028, 2, 1), 29, date(2028, 2, 29)),          # año bisiesto
+    (date(2026, 12, 15), 30, date(2027, 1, 14)),        # cruza el año (mes calendario)
+    (date(2028, 2, 1), 29, date(2028, 2, 29)),          # 29 días: por días, año bisiesto
     (date(2026, 1, 1), 90, date(2026, 3, 31)),
+    (date(2026, 11, 26), 7, date(2026, 12, 2)),         # semana: por días
 ])
 def test_fecha_fin_inclusiva(inicio, dias, fin):
     assert calcular_fecha_fin(inicio, dias) == fin
+
+
+@pytest.mark.parametrize("inicio, dias, fin", [
+    # Mensualidad = mes calendario: vence el día anterior al mismo día del mes siguiente.
+    (date(2026, 12, 3), 30, date(2027, 1, 2)),          # el caso reportado (antes 01/01)
+    (date(2026, 10, 15), 30, date(2026, 11, 14)),        # mes de 31 días
+    (date(2026, 11, 15), 30, date(2026, 12, 14)),        # mes de 30 días
+    (date(2027, 2, 10), 30, date(2027, 3, 9)),           # febrero (28 días): no se pierden días
+    (date(2028, 2, 10), 30, date(2028, 3, 9)),           # febrero bisiesto
+    (date(2027, 1, 31), 30, date(2027, 2, 28)),          # 31/01: hasta el último día de febrero
+    (date(2028, 1, 31), 30, date(2028, 2, 29)),          # ...en año bisiesto
+    (date(2027, 1, 30), 30, date(2027, 2, 28)),
+    (date(2026, 3, 31), 30, date(2026, 4, 30)),
+    (date(2026, 1, 1), 30, date(2026, 1, 31)),
+    (date(2026, 12, 3), 60, date(2027, 2, 2)),           # 2 meses
+    (date(2026, 12, 3), 90, date(2027, 3, 2)),           # trimestre
+    (date(2026, 8, 31), 180, date(2027, 2, 28)),         # semestre que termina en febrero
+    (date(2026, 12, 3), 365, date(2027, 12, 2)),         # año
+    (date(2027, 12, 3), 365, date(2028, 12, 2)),         # año con 29/02 en medio
+    (date(2028, 2, 29), 365, date(2029, 2, 28)),         # año desde un 29/02
+])
+def test_fecha_fin_mes_calendario(inicio, dias, fin):
+    assert calcular_fecha_fin(inicio, dias) == fin
+
+
+def test_renovaciones_seguidas_no_pierden_dias():
+    """Cada renovación empieza el día siguiente al vencimiento y vuelve a cubrir un mes."""
+    inicio = date(2026, 12, 3)
+    vencimientos = []
+    for _ in range(4):
+        fin = calcular_fecha_fin(inicio, 30)
+        vencimientos.append(fin)
+        inicio = calcular_inicio_renovacion(fin, fin)
+    assert vencimientos == [date(2027, 1, 2), date(2027, 2, 2), date(2027, 3, 2), date(2027, 4, 2)]
 
 
 def test_fecha_fin_rechaza_duracion_invalida():
@@ -191,13 +226,13 @@ def test_primera_membresia_inicia_hoy(servicios, recepcion, mensual, cliente):
 def test_renovacion_anticipada_inicia_al_dia_siguiente(servicios, recepcion, mensual, cliente):
     primera = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
     propuesta = servicios.pagos.proponer_membresia(recepcion, cliente)
-    assert propuesta.plan_id == mensual.id  # renovación rápida: el último plan
+    assert propuesta.plan_id == mensual.id  # renovación rápida: el plan Mensual
     assert propuesta.fecha_inicio == primera.fecha_fin + timedelta(days=1)
-    assert propuesta.fecha_fin == date(2027, 1, 24)
+    assert propuesta.fecha_fin == date(2027, 1, 25)
     assert propuesta.fin_actual == primera.fecha_fin
     segunda = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
     assert segunda.fecha_inicio == date(2026, 12, 26)
-    assert servicios.clientes.obtener_ficha(recepcion, cliente).fecha_fin == date(2027, 1, 24)
+    assert servicios.clientes.obtener_ficha(recepcion, cliente).fecha_fin == date(2027, 1, 25)
 
 
 def test_renovacion_de_cliente_vencido_inicia_hoy_o_la_fecha_elegida(
@@ -236,7 +271,7 @@ def test_limites_de_fecha_de_inicio(servicios, admin, recepcion, mensual, client
             admin, cliente, mensual.id, fecha_inicio=HOY + timedelta(days=91), pago=PAGO)
     m = servicios.pagos.registrar_membresia(
         admin, cliente, mensual.id, fecha_inicio=HOY - timedelta(days=31), pago=PAGO)
-    assert m.fecha_fin == HOY - timedelta(days=2)
+    assert m.fecha_fin == HOY - timedelta(days=1)  # 26/10 → 25/11
 
 
 def test_descuento_solo_admin_con_motivo(servicios, admin, recepcion, mensual, cliente, fabrica):
@@ -516,7 +551,7 @@ def test_recibo_de_mensualidad_muestra_datos_y_nueva_vigencia(
     reloj.avanzar(days=20)  # paga la renovación el 16/12/2026, antes de vencer
     m = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=DatosPago(120_000))
     datos = servicios.pagos.datos_recibo(recepcion, m.pago.id)
-    assert (datos.vigencia_desde, datos.vigencia_hasta) == (date(2026, 12, 26), date(2027, 1, 24))
+    assert (datos.vigencia_desde, datos.vigencia_hasta) == (date(2026, 12, 26), date(2027, 1, 25))
     # Se captura todo lo que se escribe en el PDF.
     from reportlab.pdfgen.canvas import Canvas
 
@@ -532,7 +567,7 @@ def test_recibo_de_mensualidad_muestra_datos_y_nueva_vigencia(
     assert servicios.pagos.generar_recibo(recepcion, m.pago.id).read_bytes().startswith(b"%PDF")
     texto = "\n".join(escrito)
     for esperado in ("R-000002", "Laura Ríos", "000001", "Fecha de pago", "16/12/2026",
-                     "NUEVA VIGENCIA", "Del 26/12/2026 al 24/01/2027"):
+                     "NUEVA VIGENCIA", "Del 26/12/2026 al 25/01/2027"):
         assert esperado in texto, esperado
     # Pagos que no son de membresía no muestran vigencia.
     otro = servicios.pagos.registrar_pago(recepcion, cliente, DatosPago(5_000), concepto="otro")
@@ -540,9 +575,9 @@ def test_recibo_de_mensualidad_muestra_datos_y_nueva_vigencia(
 
 
 
-def test_recibo_de_10_cm_de_alto_solo_con_el_logo(servicios, admin, mensual, cliente,
+def test_recibo_de_21_5_por_9_5_cm_solo_con_el_logo(servicios, admin, mensual, cliente,
                                                   monkeypatch):
-    """El recibo mide 10 cm de alto, lleva el logo sin repetir el nombre del gimnasio y,
+    """El recibo mide 21,5 × 9,5 cm (un tercio de hoja carta), lleva el logo sin repetir el nombre del gimnasio y,
     en un pago que no es mensualidad, dice hasta cuándo está al día el cliente."""
     import re
 
@@ -563,6 +598,7 @@ def test_recibo_de_10_cm_de_alto_solo_con_el_logo(servicios, admin, mensual, cli
     for pago_id in (m.pago.id, otro.id):
         pdf = servicios.pagos.generar_recibo(admin, pago_id).read_bytes()
         caja = re.search(rb"/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]", pdf)
-        assert caja and abs(float(caja.group(2)) - 100 * mm) < 0.5
+        assert caja and abs(float(caja.group(1)) - 215 * mm) < 0.5
+        assert abs(float(caja.group(2)) - 95 * mm) < 0.5
     assert "Enforma" not in escrito
     assert f"Hasta el {m.fecha_fin:%d/%m/%Y} (este pago no la cambia)" in escrito

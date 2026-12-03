@@ -60,7 +60,7 @@ def test_imprimir_en_impresora_registra_auditoria(qapp, servicios, recepcion, pa
     assert auditorias(fabrica, "recibo_impreso") == [{"recibo": "R-000001", "impresora": "PDF"}]
 
 
-def test_hoja_de_10_cm_y_media_carta(qapp, servicios, recepcion, pago_id):
+def test_hoja_de_21_5_por_9_5_cm(qapp, servicios, recepcion, pago_id):
     imagen = imagen_recibo(servicios.pagos.datos_recibo(recepcion, pago_id), dpi=72)
     assert (imagen.width(), imagen.height()) == (round(ANCHO), round(ALTO))
 
@@ -69,10 +69,11 @@ def test_dibuja_igual_que_el_pdf(qapp, servicios, recepcion, pago_id):
     """Encabezado azul arriba, nueva vigencia en verde y texto en todo el recibo."""
     imagen = imagen_recibo(servicios.pagos.datos_recibo(recepcion, pago_id), dpi=150)
     azul = QColor("#1f4e79").rgb()
-    # La franja "RECIBO DE CAJA" está en la parte de arriba (no volteada).
-    arriba = [imagen.pixel(imagen.width() // 2, y) for y in range(imagen.height() // 2)]
+    # El recuadro "RECIBO DE CAJA" está arriba a la derecha (no volteado).
+    x = int(imagen.width() * 0.8)
+    arriba = [imagen.pixel(x, y) for y in range(imagen.height() // 2)]
     assert azul in arriba
-    abajo = [imagen.pixel(imagen.width() // 2, y) for y in range(imagen.height() // 2, imagen.height())]
+    abajo = [imagen.pixel(x, y) for y in range(imagen.height() // 2, imagen.height())]
     assert azul not in abajo
     assert QColor("#e8f3ec").rgb() in {imagen.pixel(x, y) for x in range(0, imagen.width(), 7)
                                         for y in range(0, imagen.height(), 7)}

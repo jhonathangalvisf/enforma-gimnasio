@@ -5,7 +5,7 @@ Aquí se manejan los casilleros: a quién se le asigna cada uno, hasta cuándo e
 ## Reglas importantes
 
 - **Un cliente tiene como máximo un casillero**, y **un casillero tiene como máximo un cliente**. El sistema no deja asignar un segundo.
-- El casillero tiene **su propio vencimiento**, distinto al de la membresía. Por defecto cada pago cubre 30 días.
+- El casillero tiene **su propio vencimiento**, distinto al de la membresía. Por defecto cada pago cubre 30 días, que se cuentan como un mes del calendario (pagado el 03/12, vence el 02/01).
 - **Zonas:** los casilleros de la zona **hombres** son solo para hombres, los de **mujeres** solo para mujeres, y los **mixtos** para cualquiera. Al asignar, el sistema solo ofrece los casilleros de la zona que le corresponde al cliente.
 - **Distribución del gimnasio (1 al 411):** mujeres del 1 al 49 y del 276 al 294; hombres del 50 al 110, del 251 al 275 y del 307 al 328; el resto son mixtos. Así quedan al instalar y al importar el programa anterior. El administrador puede cambiar la zona de un casillero con **Editar…**.
 - Si alguien ya tenía un casillero de la otra zona, lo conserva: en la lista su zona sale **en rojo**. Con la situación **Ocupado fuera de su zona** se ven todos; use **Cambiar de casillero…** para pasarlo a uno de su zona.

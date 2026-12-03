@@ -1,7 +1,9 @@
 """Membresías, pagos, saldos, anulaciones, recibos y cierre de caja (sección 3.3).
 
 Reglas:
-- RN-03: fecha_fin = fecha_inicio + duracion_dias - 1 (el último día se puede entrar).
+- RN-03: los planes de 30 días (o múltiplos, y el de 365) duran meses calendario: vencen el
+  día anterior al mismo día del mes siguiente (03/12 → 02/01). Los demás duran días:
+  fecha_fin = fecha_inicio + duracion_dias - 1. El último día se puede entrar.
 - RN-04: si el cliente sigue vigente, la renovación inicia el día siguiente a su
   fecha de fin (o hoy, según la configuración). Si ya venció, inicia hoy o en la
   fecha que se elija.
@@ -55,10 +57,43 @@ DIAS_ATRAS_RECEPCION = 30
 DIAS_ADELANTE_MAXIMO = 90
 
 
+DIAS_POR_MES = 30
+
+
+def meses_de_duracion(duracion_dias: int) -> int | None:
+    """Cuántos meses calendario cubre una duración en días, o None si se cuenta por días.
+
+    30 días = 1 mes, 60 = 2, 90 = 3, 180 = 6, 360 = 12; 365 y 366 = 1 año (12 meses).
+    El resto (1, 7, 15, 29, 45...) se cuenta día por día."""
+    if duracion_dias in (365, 366):
+        return 12
+    if duracion_dias >= DIAS_POR_MES and duracion_dias % DIAS_POR_MES == 0:
+        return duracion_dias // DIAS_POR_MES
+    return None
+
+
+def sumar_meses(fecha_base: date, meses: int) -> date:
+    """El mismo día `meses` después; si ese día no existe (31/01 + 1 mes), el primero del
+    mes siguiente (01/03), para que el periodo cubra hasta el último día del mes."""
+    total = fecha_base.month - 1 + meses
+    anio, mes = fecha_base.year + total // 12, total % 12 + 1
+    try:
+        return fecha_base.replace(year=anio, month=mes)
+    except ValueError:  # el día no existe en ese mes
+        return date(anio + mes // 12, mes % 12 + 1, 1)
+
+
 def calcular_fecha_fin(fecha_inicio: date, duracion_dias: int) -> date:
-    """RN-03: el último día incluido. Un plan de 30 días que inicia el 01/11 vence el 30/11."""
+    """RN-03: el último día incluido.
+
+    Por mes calendario cuando la duración es de meses (ver `meses_de_duracion`): inicia el
+    03/12 y vence el 02/01; inicia el 01/11 y vence el 30/11; inicia el 31/01 y vence el
+    último día de febrero. Por días en los demás casos: 15 días desde el 20/11 = 04/12."""
     if duracion_dias < 1:
         raise ErrorValidacion("La duración del plan debe ser de al menos 1 día.")
+    meses = meses_de_duracion(duracion_dias)
+    if meses is not None:
+        return sumar_meses(fecha_inicio, meses) - timedelta(days=1)
     return fecha_inicio + timedelta(days=duracion_dias - 1)
 
 
@@ -340,19 +375,16 @@ class ServicioPagos:
     def proponer_membresia(
         self, actual: UsuarioActual, cliente_id: int, plan_id: int | None = None
     ) -> PropuestaMembresia:
-        """Renovación rápida: el último plan del cliente (si sigue activo; si no, el
-        plan Mensual), la fecha de
-        inicio según RN-04, la fecha de fin y el precio del plan."""
+        """Renovación rápida: siempre el plan Mensual (decisión del 03/12/2026: para todos
+        los clientes, al día, vencidos o inactivos, aunque su último plan fuera otro; el
+        plan solo cambia si se elige a mano), la fecha de inicio según RN-04, la fecha de
+        fin y el precio del plan."""
         exigir(actual, Permiso.REGISTRAR_PAGOS)
         with self._fabrica() as sesion:
             cliente = self._cliente(sesion, cliente_id)
             ultima = self._ultima_membresia(sesion, cliente.id)
             fin_actual = ultima.fecha_fin if ultima else None
-            if plan_id is None and ultima is not None:
-                plan_ultimo = sesion.get(Plan, ultima.plan_id)
-                if plan_ultimo and plan_ultimo.activo:
-                    plan_id = plan_ultimo.id
-            if plan_id is None:  # sin plan elegido antes: Mensual por defecto
+            if plan_id is None:  # Mensual por defecto
                 predeterminado = plan_predeterminado(sesion)
                 plan_id = predeterminado.id if predeterminado else None
             plan = sesion.get(Plan, plan_id) if plan_id else None
