@@ -21,6 +21,20 @@
 - Huella dactilar: cuando el dueño compre un lector (revisar antes SDK para Windows 10/11 y que permita guardar plantillas en nuestra base). La especificación (sección 11) sigue vigente.
 - Lista de verificación del dueño (sección 4 de `docs/PLAN_Y_PROMPTS.md`): la hace el dueño en el gimnasio.
 
+## Cambiar casillero por código desde Casilleros ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- Un cliente que alquila un casillero y luego quiere otro disponible: un botón en la pestaña Casilleros para reasignarlo por el código del cliente, parecido a «Asignar casillero por código del cliente…».
+
+### Qué se hizo
+- Botón grande **Cambiar casillero por código…** al lado del de asignar (`ui/casilleros.py`, `DialogoCambiarPorCodigo`). Se escribe el código (o el lector del carnet), muestra el casillero actual con su vencimiento y los libres de su zona; se escribe el número nuevo y avisa si es el mismo, de la otra zona, ocupado, en mantenimiento o inexistente.
+- Usa el servicio existente `casilleros.cambiar` (permisos asignar + liberar, auditoría `casillero_trasladado`): conserva la fecha de vencimiento, **no cobra** ni imprime recibo, y deja libre el anterior.
+- Lo común de los dos diálogos por código (buscar cliente, revisar número, libres de la zona) pasó a `_ClientePorCodigo`.
+- Pruebas en `tests/test_ui_casillero_cambiar_por_codigo.py`. Ayuda de Casilleros actualizada. Versión **1.1.8**.
+
+### Decisiones
+- Sin cobro y sin clave de administrador, como el «Cambiar de casillero…» de la lista (el dueño lo eligió el 03/12).
+
 ## Mensualidad por mes calendario ✅ (03/12/2026)
 
 ### Qué pidió el dueño
