@@ -1,5 +1,26 @@
 # Progreso
 
+## Clientes que no han regresado y borrar pagos de un cliente ✅ (03/12/2026, versión 1.1.10)
+
+### Qué pidió el dueño
+- Un listado con nombre, código y teléfono de los clientes que no han regresado (vencieron en unas fechas y no renovaron), para llamarlos o escribirles.
+- Además del borrado general por fecha, poder borrar los pagos de **un solo cliente** por su código, eligiendo cuáles, con la misma clave y protecciones.
+
+### Qué se hizo
+- **Reporte «Clientes que no han regresado»** (`ServicioReportes._no_regresaron`, Reportes → Clientes, solo administrador): se eligen desde y hasta qué fecha vencieron (por defecto el mes anterior). Muestra código, cliente, teléfono, último plan, fecha de vencimiento, días sin renovar, último día que vino (o «Nunca») y si está activo o inactivo. Se exporta a Excel y PDF como los demás.
+- **Borrar pagos de un cliente** (`ServicioDepuracion.pagos_cliente`, `vista_previa_cliente`, `borrar_pagos_cliente`): la pestaña de Pagos se llama ahora **Borrar pagos** y, tras la clave de seguridad, tiene dos sub-pestañas: **Hasta una fecha** (lo de antes) y **De un cliente** (código → tabla con casillas, «Marcar todos», motivo, «Borrar pagos marcados…»). El aviso de confirmación dice cuántos pagos y mensualidades se borran y cómo cambia el vencimiento. Antes de borrar: Excel (`depuraciones/pagos_borrados_cliente_<código>_<fecha>.xlsx`) y copia de seguridad cifrada; si alguno falla no se borra nada. Auditoría `pagos_cliente_borrados` con el cliente como entidad. La numeración de recibos no se reutiliza.
+- El código común del borrado (copia de seguridad, borrado en una transacción y auditoría, Excel) se separó en `_copia_seguridad`, `_borrar` y `_exportar` para que lo usen los dos modos.
+- Ayuda actualizada: `pagos.md` (Borrar pagos, De un cliente) y `reportes.md`.
+- Pruebas nuevas: una en `tests/test_reportes.py`, seis en `tests/test_consulta_depuracion_pagos.py` y una en `tests/test_ui_pagos_consulta.py`.
+
+### Decisiones
+- **Decisión del dueño:** si se borra el pago de una mensualidad, se borra también esa mensualidad (con todos sus pagos, aunque no estén marcados) y el vencimiento vuelve al de la mensualidad anterior, o el cliente queda sin membresía. Así no quedan mensualidades sin pago que parecerían deudas.
+- Los pagos de hoy no se borran (no tienen casilla): se anulan. Si una mensualidad tiene un pago de hoy, no se puede borrar hasta anularlo.
+- Al borrar el pago de un casillero, el vencimiento del casillero no cambia.
+- El reporte incluye activos e inactivos (columna Estado). Solo cuenta a quien venció hasta ayer; quien vence hoy todavía puede renovar. El «último día que vino» solo cuenta ingresos efectivos no eliminados.
+- Opción «correo y cédula o NIT»: la ficha ya tiene documento y correos; el dueño decidió no agregar NIT por ahora.
+- Sin migración.
+
 ## Fase 12 — Cierre del proyecto ✅ (03/12/2026, versión 1.1.9)
 
 ### Qué decidió el dueño

@@ -28,6 +28,7 @@ Los archivos llevan arriba el título, los filtros usados y la fecha en que se g
 | Clientes nuevos (detalle) | Clientes registrados en el periodo con su primera membresía. |
 | Renovaciones (detalle) | Membresías vendidas a clientes que ya habían tenido otra. |
 | Bajas (detalle) | Clientes inactivados (con el motivo) y clientes cuya última membresía venció en el periodo sin renovar. |
+| Clientes que no han regresado | Elija desde y hasta qué fecha vencieron: salen los que vencieron en esas fechas y no han renovado, con código, nombre, teléfono, fecha de vencimiento, días sin renovar, último día que vinieron y si están activos o inactivos. Sirve para llamarlos o escribirles. Por defecto muestra el mes anterior. |
 
 **Nuevo** es un cliente registrado en el periodo. **Renovación** es una membresía que no es la primera del cliente. **Baja** se cuenta de dos formas por separado: inactivado por el administrador, o vencido sin renovar. Si un cliente renueva después, deja de contar como baja.
 

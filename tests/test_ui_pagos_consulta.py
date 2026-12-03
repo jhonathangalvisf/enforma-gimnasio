@@ -39,7 +39,7 @@ def poner_fecha(campo, dia):
 def test_pestanas_segun_rol(qapp, servicios, admin, recepcion):
     p_admin = PantallaPagos(servicios, admin)
     assert [p_admin.pestanas.tabText(i) for i in range(p_admin.pestanas.count())] == [
-        "Cierre de caja", "Consultar pagos", "Borrar pagos antiguos"]
+        "Cierre de caja", "Consultar pagos", "Borrar pagos"]
     p_rec = PantallaPagos(servicios, recepcion)
     assert p_rec.depuracion is None and p_rec.pestanas.count() == 2
 
@@ -111,3 +111,43 @@ def test_depuracion_con_clave(qapp, servicios, admin, historial, fabrica):
     # Al cerrar el apartado se vuelve a pedir la clave.
     d.bloquear()
     assert not d.abierto and d.paginas.currentIndex() == 1
+
+
+def test_borrar_pagos_de_un_cliente(qapp, servicios, admin, historial):
+    from PySide6.QtCore import Qt
+
+    servicios.backups.configurar_clave(admin, CLAVE_COPIAS, CLAVE_COPIAS)
+    servicios.depuracion.configurar_clave(admin, "ClaveSegura1", CLAVE_SEGURIDAD,
+                                          CLAVE_SEGURIDAD)
+    a, _ = historial
+    from gimnasio.servicios.pagos import DatosPago
+
+    servicios.pagos.registrar_pago(admin, a, DatosPago(5_000), concepto="otro")  # de hoy
+    mensajes = []
+    d = PestanaDepuracion(servicios, admin,
+                          confirmar_borrado=lambda _p, _t, texto: mensajes.append(texto) or True)
+    d.campo_clave.setText(CLAVE_SEGURIDAD)
+    d.entrar()
+    assert [d.modos.tabText(i) for i in range(d.modos.count())] == [
+        "Hasta una fecha", "De un cliente"]
+    d.campo_codigo_cliente.setText("1")
+    d.buscar_cliente()
+    assert d.tabla_cliente.rowCount() == 4 and "Ana Prueba" in d.etiqueta_cliente.text()
+    hoy = d.tabla_cliente.item(0, 0)
+    assert not hoy.flags() & Qt.ItemFlag.ItemIsUserCheckable
+    assert "se anula" in d.tabla_cliente.item(0, 7).text()
+    # Sin marcar nada, o sin motivo, no borra.
+    d.campo_motivo_cliente.setText("Pago repetido")
+    assert d.borrar_cliente() is None and "Marque" in d.error.text()
+    d.campo_motivo_cliente.clear()
+    d.tabla_cliente.item(1, 0).setCheckState(Qt.CheckState.Checked)
+    assert d.borrar_cliente() is None and "motivo" in d.error.text()
+    d.campo_motivo_cliente.setText("Pago repetido")
+    r = d.borrar_cliente()
+    assert r and r.vista.pagos == 1 and "Su vencimiento pasa del" in mensajes[-1]
+    assert d.tabla_cliente.rowCount() == 3 and "se borraron 1 pagos" in d.resultado.text()
+    # Marcar todos: solo los que se pueden borrar.
+    d._marcar_todos(True)
+    assert len(d.marcados()) == 2
+    d.bloquear()
+    assert d.tabla_cliente.rowCount() == 0 and not d.abierto

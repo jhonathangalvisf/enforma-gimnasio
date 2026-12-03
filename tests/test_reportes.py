@@ -213,6 +213,49 @@ def test_detalles_de_nuevos_renovaciones_y_bajas(servicios, admin, escenario):
     assert "Beatriz Prueba" not in _columna(bajas, "Cliente")
 
 
+def test_clientes_que_no_han_regresado(servicios, admin, recepcion, escenario, fabrica):
+    from datetime import datetime, timezone
+
+    from gimnasio.modelos import Asistencia
+
+    # Carla vino el 15/10 (y una asistencia eliminada después, que no cuenta).
+    with fabrica.begin() as sesion:
+        for dia, eliminada in ((date(2026, 10, 15), False), (date(2026, 10, 20), True)):
+            sesion.add(Asistencia(
+                cliente_id=escenario["c"], fecha=dia, resultado="permitido",
+                fecha_hora=datetime(dia.year, dia.month, dia.day, 15, tzinfo=timezone.utc),
+                usuario_id=admin.id, eliminada=eliminada,
+                motivo_eliminacion="Error" if eliminada else None))
+    rango = P(desde=date(2026, 10, 1), hasta=date(2026, 10, 31))
+    rep = servicios.reportes.generar(admin, "clientes_no_regresaron", rango)
+    assert rep.encabezados[:3] == ("Código", "Cliente", "Teléfono")
+    assert sorted(_columna(rep, "Cliente")) == ["Beatriz Prueba", "Carla Prueba"]
+    fila_c = next(f for f in rep.filas if f[1] == "Carla Prueba")
+    assert fila_c[2] == "3003333333"
+    assert _columna(rep, "Último día que vino")[_columna(rep, "Cliente").index(
+        "Carla Prueba")] == date(2026, 10, 15)
+    fila_b = next(f for f in rep.filas if f[1] == "Beatriz Prueba")
+    assert fila_b[6] == "Nunca" and fila_b[7] == "Activo"
+    assert fila_b[5] == (HOY - fila_b[4]).days
+    # Ana vence el 30/11 (después de hoy): no sale aunque el rango la incluya.
+    todo = servicios.reportes.generar(admin, "clientes_no_regresaron",
+                                      P(desde=date(2026, 10, 1), hasta=date(2026, 12, 31)))
+    assert "Ana Prueba" not in _columna(todo, "Cliente")
+    # Si Beatriz renueva, deja de salir; un inactivo también sale, marcado.
+    servicios.pagos.registrar_membresia(admin, escenario["b"], escenario["mensual"],
+                                        pago=DatosPago(120_000))
+    servicios.clientes.inactivar(admin, escenario["c"], "No volvió")
+    rep = servicios.reportes.generar(admin, "clientes_no_regresaron", rango)
+    assert [(f[1], f[7]) for f in rep.filas] == [("Carla Prueba", "Inactivo")]
+    assert "1 inactivos" in rep.resumen
+    # Rango completamente en el futuro: lista vacía.
+    vacio = servicios.reportes.generar(admin, "clientes_no_regresaron",
+                                       P(desde=date(2026, 12, 1), hasta=date(2026, 12, 31)))
+    assert vacio.filas == []
+    with pytest.raises(ErrorPermiso):
+        servicios.reportes.generar(recepcion, "clientes_no_regresaron", rango)
+
+
 # --- ingresos -----------------------------------------------------------------------------
 
 def test_ingresos_por_metodo_sin_anulados(servicios, admin, escenario):

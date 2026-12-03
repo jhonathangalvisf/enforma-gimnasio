@@ -29,12 +29,12 @@ from sqlalchemy.orm import Session, aliased, sessionmaker
 from gimnasio import config as cfg
 from gimnasio.formato import fecha as formato_fecha
 from gimnasio.modelos import (
-    Auditoria, Casillero, CasilleroAsignacion, Cliente, Membresia, Pago, Plan, Usuario,
+    Asistencia, Auditoria, Casillero, CasilleroAsignacion, Cliente, Membresia, Pago, Plan, Usuario,
     ahora_utc,
 )
 from gimnasio.servicios import auditoria
 from gimnasio.servicios.asistencia import (
-    ParametrosReporte, ServicioAsistencia, _desfase_horas,
+    EFECTIVOS, ParametrosReporte, ServicioAsistencia, _desfase_horas,
 )
 from gimnasio.servicios.auditoria import inicio_dia_utc
 from gimnasio.servicios.casilleros import (
@@ -100,6 +100,10 @@ CATALOGO: tuple[DefinicionReporte, ...] = (
         "clientes_bajas", "Clientes", "Bajas (detalle)",
         "Clientes inactivados en el periodo (con el motivo) y clientes activos cuya última "
         "membresía venció en el periodo sin renovar.", ("rango",)),
+    DefinicionReporte(
+        "clientes_no_regresaron", "Clientes", "Clientes que no han regresado",
+        "Clientes cuya membresía venció entre las fechas elegidas y no han renovado, con "
+        "teléfono y el último día que vinieron, para llamarlos o escribirles.", ("rango",)),
     # Ingresos
     DefinicionReporte(
         "ingresos_detalle", "Ingresos", "Ingresos: detalle de pagos",
@@ -304,6 +308,8 @@ class ServicioReportes:
             return self._renovaciones(p)
         if clave == "clientes_bajas":
             return self._bajas(p)
+        if clave == "clientes_no_regresaron":
+            return self._no_regresaron(p)
         if clave == "pagos_anulados":
             return self._anulados(p)
         return self._ingresos(clave, p)
@@ -671,6 +677,55 @@ class ServicioReportes:
             "clientes_bajas", "Bajas de clientes",
             self._encabezado(self._periodo(p.desde, p.hasta), [resumen]),
             ("Fecha", "Código", "Cliente", "Teléfono", "Tipo de baja", "Detalle"),
+            filas, resumen=resumen,
+        )
+
+    def _no_regresaron(self, p: ParametrosReportes) -> ResultadoReporte:
+        """Clientes (activos e inactivos) cuya última membresía venció en el rango y no
+        renovaron. La fecha de vencimiento llega hasta ayer: quien vence hoy aún puede
+        venir."""
+        hoy = self.hoy()
+        tope = min(p.hasta, hoy - timedelta(days=1))
+        expr = _Expresiones()
+        ultima_visita = (
+            select(func.max(Asistencia.fecha))
+            .where(Asistencia.cliente_id == Cliente.id, Asistencia.eliminada.is_(False),
+                   Asistencia.resultado.in_(EFECTIVOS))
+            .correlate(Cliente).scalar_subquery()
+        )
+        datos = []
+        if tope >= p.desde:
+            with self._fabrica() as sesion:
+                datos = sesion.execute(
+                    select(Cliente.codigo, Cliente.nombres, Cliente.apellidos,
+                           Cliente.estado, expr.telefono.label("telefono"),
+                           expr.plan.label("plan"), expr.fin.label("fin"),
+                           ultima_visita.label("ultima"))
+                    .where(expr.fin >= p.desde, expr.fin <= tope)
+                    .order_by(expr.fin.desc(), Cliente.apellidos, Cliente.nombres)
+                ).all()
+        filas = []
+        for r in datos:
+            fin = _como_fecha(r.fin)
+            filas.append((
+                r.codigo, f"{r.nombres} {r.apellidos}", r.telefono or "", r.plan or "",
+                fin, (hoy - fin).days, _como_fecha(r.ultima) or "Nunca",
+                "Activo" if r.estado == "activo" else "Inactivo",
+            ))
+        inactivos = sum(1 for f in filas if f[7] == "Inactivo")
+        sin_telefono = sum(1 for f in filas if not f[2])
+        resumen = f"{_n(len(filas))} clientes"
+        if inactivos:
+            resumen += f" · {_n(inactivos)} inactivos"
+        if sin_telefono:
+            resumen += f" · {_n(sin_telefono)} sin teléfono"
+        return ResultadoReporte(
+            "clientes_no_regresaron", "Clientes que no han regresado",
+            self._encabezado(
+                ("Vencieron el " if p.desde == p.hasta else "Vencieron ")
+                + self._periodo(p.desde, p.hasta), [resumen]),
+            ("Código", "Cliente", "Teléfono", "Último plan", "Venció", "Días sin renovar",
+             "Último día que vino", "Estado"),
             filas, resumen=resumen,
         )
 
