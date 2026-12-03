@@ -63,6 +63,7 @@ ACCIONES = {
     "pago_registrado": "Pago registrado",
     "pago_anulado": "Pago anulado",
     "recibo_generado": "Recibo generado o reimpreso",
+    "recibo_impreso": "Recibo enviado a la impresora",
     "pagos_exportados": "Consulta de pagos exportada",
     "clave_depuracion_configurada": "Clave de seguridad de depuración configurada",
     "depuracion_clave_incorrecta": "Clave de seguridad de depuración incorrecta",

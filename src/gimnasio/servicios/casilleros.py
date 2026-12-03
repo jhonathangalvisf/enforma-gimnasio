@@ -804,6 +804,17 @@ class ServicioCasilleros:
             filas = [f for f in filas if zona_permitida(f.zona, sexo)]
         return sorted(((f.id, f.numero, f.zona) for f in filas), key=lambda f: _clave_orden(f[1]))
 
+    def por_numero(self, actual: UsuarioActual, numero: str) -> FilaCasillero | None:
+        """El casillero con ese número (con o sin ceros a la izquierda: 15 = 015), con su
+        ocupante si lo tiene. None si no existe."""
+        exigir(actual, Permiso.ASIGNAR_CASILLERO)
+        texto = normalizar_numero(numero)
+        buscado = texto.lstrip("0") or "0"
+        for f in self.listar(actual, FiltrosCasilleros(texto=texto)):
+            if f.numero == texto or (f.numero.lstrip("0") or "0") == buscado:
+                return f
+        return None
+
     def listar(
         self, actual: UsuarioActual, filtros: FiltrosCasilleros | None = None
     ) -> list[FilaCasillero]:

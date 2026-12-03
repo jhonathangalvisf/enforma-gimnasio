@@ -5,6 +5,7 @@ No es factura electrónica (fuera de alcance): es un recibo de caja interno.
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -29,9 +30,7 @@ def crear_recibo_pdf(datos: DatosRecibo, destino: Path) -> Path:
     """Recibo de 10 cm de alto. Si un recibo trae muchos conceptos y no cabe, la hoja
     crece lo justo (nunca se corta información)."""
     destino.parent.mkdir(parents=True, exist_ok=True)
-    medida = canvas.Canvas(str(destino), pagesize=(ANCHO, 1000 * mm))
-    usado = _dibujar(medida, datos, 1000 * mm)
-    alto = max(ALTO, usado + 9 * mm)  # 9 mm para el pie de página
+    alto = alto_recibo(datos)
     c = canvas.Canvas(str(destino), pagesize=(ANCHO, alto))
     c.setTitle(f"Recibo {datos.recibo}")
     c.setAuthor(datos.gimnasio_nombre)
@@ -41,8 +40,19 @@ def crear_recibo_pdf(datos: DatosRecibo, destino: Path) -> Path:
     return destino
 
 
+def alto_recibo(datos: DatosRecibo) -> float:
+    """Alto de la hoja en puntos: 10 cm, o lo justo para que quepan todos los conceptos."""
+    medida = canvas.Canvas(BytesIO(), pagesize=(ANCHO, 1000 * mm))
+    usado = _dibujar(medida, datos, 1000 * mm)
+    return max(ALTO, usado + 9 * mm)  # 9 mm para el pie de página
+
+
 def _dibujar(c: canvas.Canvas, datos: DatosRecibo, alto: float) -> float:
-    """Dibuja el recibo y devuelve cuánto alto ocupó el contenido (sin el pie)."""
+    """Dibuja el recibo y devuelve cuánto alto ocupó el contenido (sin el pie).
+
+    `c` es un lienzo de reportlab (PDF) o un `LienzoQt` (impresión directa, ver
+    recibo_impresion.py): los dos entienden las mismas órdenes, así el papel impreso
+    sale igual al PDF."""
     ancho = ANCHO
     y = alto - MARGEN
     # Encabezado: solo el logo (sin repetir el nombre). Sin logo, el nombre en texto.

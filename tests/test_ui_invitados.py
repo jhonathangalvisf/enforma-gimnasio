@@ -49,7 +49,10 @@ def test_invitado_nuevo_solo_con_teclado(qapp, servicios, recepcion, anfitrion):
     assert p.documento.text() == ""  # listo para el siguiente
     ficha = p.ultimo_resultado.ficha
     assert ficha.visitas[0].anfitrion == f"{anfitrion.codigo} Laura Ríos"
-    assert p.tabla.rowCount() == 1 and p.tabla.item(0, 3).text() == "1"
+    # La pestaña de registro ya no tiene la lista; la lista está en Reportes.
+    assert not hasattr(p, "tabla")
+    pantalla.pestanas.setCurrentWidget(pantalla.subpestanas)
+    assert pantalla.lista.tabla.rowCount() == 1 and pantalla.lista.tabla.item(0, 3).text() == "1"
 
 
 def test_invitado_existente_muestra_contador_y_se_reutiliza(qapp, servicios, recepcion):
@@ -127,8 +130,10 @@ def test_lista_busca_y_admin_ve_reportes(qapp, servicios, admin, recepcion, tmp_
     servicios.invitados.registrar(recepcion, DatosInvitado("Beto Ruiz", "333444"))
     servicios.invitados.registrar_visita(recepcion, a.id)
     pantalla = PantallaInvitados(servicios, admin)
-    p = pantalla.invitados
-    p.actualizar()
+    assert pantalla.pestanas.tabText(0) == "Registrar visita"
+    assert pantalla.pestanas.tabText(1) == "Reportes"
+    p = pantalla.lista
+    pantalla.actualizar()
     assert p.tabla.rowCount() == 2
     p.busqueda.setText("gomez")
     assert p.tabla.rowCount() == 1 and p.tabla.item(0, 0).text() == "Ana Gómez"
@@ -148,6 +153,7 @@ def test_lista_busca_y_admin_ve_reportes(qapp, servicios, admin, recepcion, tmp_
 
 def test_recepcion_solo_ve_reporte_de_hoy(qapp, servicios, recepcion):
     pantalla = PantallaInvitados(servicios, recepcion)
+    assert pantalla.subpestanas.count() == 2  # lista de invitados y reportes por fechas
     rep = pantalla.reportes
     assert rep.tipo.count() == 1 and not rep.desde.isEnabled()
     assert rep.generar() is not None

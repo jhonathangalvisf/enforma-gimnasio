@@ -17,15 +17,25 @@ Arriba se ven los totales: **disponibles, ocupados, en mantenimiento, vencidos y
 
 Haga **doble clic** sobre un casillero para asignarlo (si está libre) o renovarlo (si está ocupado).
 
-## Asignar un casillero
+## Asignar un casillero por código del cliente
 
-Desde esta pantalla:
+Es la forma más rápida. No hace falta buscar el casillero en la lista ni que el cliente pague la mensualidad:
+
+1. Pulse el botón grande **Asignar casillero por código del cliente…**.
+2. Escriba el **código del cliente** (o pase el carnet por el lector) y presione **Enter**. Aparece su nombre y los casilleros libres de su zona.
+3. Escriba el **número del casillero** que eligió (por ejemplo 15; no hace falta escribir 015). El sistema avisa en rojo si el casillero es de la otra zona, está ocupado, en mantenimiento o no existe; en verde si está libre.
+4. Revise los **días** y el **monto** (el sugerido es el precio del casillero de Configuración).
+5. Pulse **Asignar y cobrar**. Se registra el pago y el **recibo** sale en la impresora, como cualquier otro pago. Recepción necesita la clave de un administrador para cobrar.
+
+Si antes seleccionó un casillero libre en la lista, el número ya viene escrito.
+
+## Asignar un casillero desde la lista
 
 1. Seleccione un casillero disponible y pulse **Asignar…**.
 2. Escriba el código, documento, nombre o teléfono del cliente y presione **Enter**.
 3. Revise la fecha de inicio y los **días** que cubre el pago.
 4. Si el cliente paga en ese momento, ponga el **monto** y el **método** de pago (con referencia si es tarjeta o transferencia).
-5. Pulse **Asignar casillero**. Si registró pago, se genera el recibo.
+5. Pulse **Asignar casillero**. Si registró pago, el recibo sale en la impresora.
 
 También se puede asignar desde la **ficha del cliente**, en la pestaña **Casillero** → **Asignar casillero…**. Ahí solo aparecen los casilleros libres de su zona.
 

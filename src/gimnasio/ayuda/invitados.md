@@ -12,6 +12,8 @@ Aquí se registran las personas que vienen al gimnasio **sin ser clientes**, por
 
 ## Registrar una visita (solo con teclado)
 
+La pestaña **Registrar visita** muestra solo el cuadro con los datos del invitado: documento, nombre, teléfono e invitado por.
+
 1. Escriba el **documento** del invitado y presione **Enter**. Los puntos, espacios y guiones se quitan solos.
    - Si ya vino antes, aparece su nombre con **cuántas visitas lleva** y el cursor pasa directo a **Invitado por** (siga en el paso 3).
    - Si es nuevo, el cursor pasa al **nombre**: escríbalo completo y presione Enter.
@@ -33,7 +35,7 @@ Solo pasa si el administrador puso un límite. El sistema avisa y la visita nece
 
 ## Lista de invitados y ficha
 
-Debajo del formulario está la lista de invitados con el total de visitas, las de este mes y la última visita. Busque por nombre (sin importar tildes), documento o teléfono.
+La lista de invitados está en la pestaña **Reportes → Lista de invitados**. Muestra a cada invitado con el total de visitas, las de este mes y la última visita. Busque por nombre (sin importar tildes), documento o teléfono.
 
 Haga doble clic o pulse **Ver visitas…** para abrir la **ficha del invitado**. Muestra el **contador grande** de visitas, las visitas de este mes, la primera y la última, y una tabla con **cada fecha**: hora, cliente que lo invitó, quién la registró y quién la autorizó.
 
@@ -42,9 +44,9 @@ Desde la ficha:
 - **Editar datos…:** corrige el nombre o el teléfono. Cambiar el documento solo lo puede hacer el administrador.
 - **Eliminar visita…:** elimina una visita registrada por error, con motivo obligatorio. **Recepción** solo puede eliminar visitas **de hoy**; el administrador, de cualquier día y es el único que ve las eliminadas.
 
-## Pestaña Reportes
+## Reportes por fechas
 
-Elija el reporte, el periodo y pulse **Generar**. Puede exportar a Excel, PDF o imprimir.
+En **Reportes → Reportes por fechas** elija el reporte, el periodo y pulse **Generar**. Puede exportar a Excel, PDF o imprimir.
 
 | Reporte | Qué muestra |
 |---|---|

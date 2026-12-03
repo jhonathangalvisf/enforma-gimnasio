@@ -1,5 +1,50 @@
 # Progreso
 
+## Asignar casillero por código desde Casilleros ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- Asignar un casillero a un cliente escribiendo su **código** desde la pestaña Casilleros, y que genere el **recibo** como cualquier otro pago.
+
+### Qué había
+- Ya se podía: seleccionar un casillero libre en la lista → **Asignar…** → escribir el código. Era poco visible (el botón se habilita solo con un casillero libre seleccionado).
+
+### Qué se hizo
+- Botón grande **Asignar casillero por código del cliente…** arriba de la lista (siempre habilitado con el permiso de asignar).
+- `ui/casilleros.DialogoAsignarPorCodigo`: campo grande para el código (Enter busca; si hay varios deja elegir), muestra nombre y sexo, si está inactivo o ya tiene casillero, y los libres de su zona. Campo grande para el número (15 = 015) con aviso inmediato: libre (verde), fuera de zona, ocupado, mantenimiento o inexistente (rojo). Cobra el casillero (sugerido $1) con recibo a la impresora; no exige mensualidad. Recepción pide la clave de administrador para cobrar, como siempre.
+- `servicios.casilleros.por_numero`: casillero por número con o sin ceros.
+- Pruebas: `tests/test_ui_casillero_por_codigo.py`. Ayuda de Casilleros actualizada.
+- Versión **1.1.6**, que incluye el recibo directo a la impresora (1.1.4) y el cambio de Invitados (1.1.5): un solo instalador.
+
+## Invitados: pestaña de registro solo con el formulario ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- En Invitados no hace falta tener a la vista la lista de todos los invitados: solo el cuadro para registrar (documento, nombre, teléfono, invitado por). La lista va en Reportes.
+
+### Qué se hizo
+- `ui/invitados.py`: la primera pestaña se llama **Registrar visita** y solo tiene el cuadro de registro (con el mensaje de resultado y los botones Limpiar / Registrar visita).
+- Nueva `PestanaListaInvitados` con el buscador, **Ver visitas…** y la tabla. Va en **Reportes → Lista de invitados**; los reportes de antes quedan en **Reportes → Reportes por fechas**. La lista solo se carga al abrir Reportes (y se refresca si se registró una visita).
+- La lista se ve con el permiso de registrar invitados (también Recepción); los reportes por fechas siguen con sus permisos.
+- Ayuda de Invitados actualizada. Pruebas: `tests/test_ui_invitados.py`.
+- Versión **1.1.5** (la 1.1.4 es la del recibo directo a la impresora).
+
+## Recibo directo a la impresora ✅ (03/12/2026)
+
+### Qué pidió el dueño
+- Que el recibo generado al cobrar vaya **directo a la impresora**, sin abrir el PDF.
+- Preguntó dónde se paga **solo el casillero** (no lo encontraba): ya existe en **Pagos → Pagar casillero…** y en la ficha → pestaña Casillero → Asignar/Renovar casillero. No se cambió.
+
+### Qué se hizo
+- `reportes/recibo_impresion.py`: `LienzoQt` traduce a QPainter las órdenes de reportlab que usa `recibo._dibujar`, así el papel sale igual al PDF (10 cm de alto, ancho media carta, logo). `imprimir_recibo` usa la impresora predeterminada de Windows (`QPrinterInfo.defaultPrinter`) con hoja del tamaño del recibo y sin márgenes. No se usa QtPdf (no viene en PySide6-Essentials) ni el visor de PDF de Windows.
+- `servicios.pagos.imprimir_recibo`: imprime y registra la auditoría «recibo_impreso» (con el nombre de la impresora). `recibo.alto_recibo` mide el alto sin escribir archivos.
+- `ui/pagos.abrir_recibo(..., imprimir=True)` al guardar: renovación, inscripción (mensualidad + casillero), saldo antiguo / otro concepto, asignar y renovar casillero (también «Pagar casillero…»). El PDF se sigue guardando en la carpeta de recibos. Si no hay impresora o no responde, avisa y abre el PDF. La casilla ahora dice «Imprimir el recibo al guardar». «Ver / imprimir recibo» sigue abriendo el PDF (para ver o reimprimir).
+- Prueba de humo: paso «Recibo en impresora» (imprime a un PDF y dice cuál es la impresora predeterminada). Ayuda de Pagos y Casilleros actualizada.
+- Pruebas: `tests/test_recibo_impresion.py` (tamaño, dibujo no volteado, logo, mensualidad + casillero, sin impresora, avisos en la interfaz).
+- Versión **1.1.4**.
+
+### Pendiente
+- Probar con la impresora real del gimnasio. Si la impresora no acepta el tamaño de 10 cm, Windows lo imprime arriba de una hoja carta.
+- Si el recibo debe salir en una impresora que no es la predeterminada, se puede agregar en Configuración la elección de impresora.
+
 ## Plan Mensual por defecto ✅ (02/12/2026)
 
 ### Qué pidió el dueño
