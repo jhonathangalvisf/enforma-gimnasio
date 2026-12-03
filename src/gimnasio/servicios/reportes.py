@@ -335,6 +335,24 @@ class ServicioReportes:
             sesion.commit()
         return Path(destino)
 
+    def guia_recepcion(self, actual: UsuarioActual) -> Path:
+        """Crea la guía impresa de Recepción (Fase 12) con los parámetros actuales.
+
+        Cualquier usuario con acceso a la Ayuda la puede imprimir; no tiene datos de
+        clientes, así que no queda en la auditoría.
+        """
+        from gimnasio.reportes.guia_recepcion import DatosGuia, crear_guia_recepcion_pdf
+
+        exigir(actual, Permiso.AYUDA)
+        conf = self._configuracion
+        datos = DatosGuia(
+            gimnasio_nombre=conf.obtener("gimnasio_nombre") or "Enforma",
+            logo=conf.ruta_logo(),
+            dias_por_vencer=int(conf.obtener("dias_por_vencer")),
+            asistencia_duplicada=conf.obtener("asistencia_duplicada"),
+        )
+        return crear_guia_recepcion_pdf(datos, self.carpeta_reportes() / "guia_recepcion.pdf")
+
     def carpeta_reportes(self) -> Path:
         carpeta = (self._carpeta or cfg.carpeta_datos()) / "reportes"
         carpeta.mkdir(parents=True, exist_ok=True)

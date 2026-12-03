@@ -99,3 +99,17 @@ Qué se trae:
 Qué **no** se trae: los pagos (sus valores no eran reales), los datos de salud y las medidas.
 
 Clientes **«Sin documento»**: si un cliente no tenía cédula, la tenía mal escrita o repetida con otro cliente, queda con el tipo «Sin documento (pendiente)». Búsquelos en el informe y escriba el documento correcto en su ficha (Modificar). Si dos códigos son la misma persona, inactive el que sobra.
+
+### Comparar con el programa anterior
+
+Mientras usen los dos programas al mismo tiempo (se recomiendan 1 a 2 semanas), revise que todo coincida:
+
+1. Copie de nuevo la carpeta **DB3** del programa anterior (para tener los datos de hoy) y elíjala con **Elegir carpeta…**.
+2. Pulse **Comparar con el programa anterior**. **No se guarda nada** y la carpeta original no se toca; se puede repetir las veces que quiera.
+3. En pantalla aparece el resumen: cuántos clientes coinciden, cuántos tienen diferencias, cuántos faltan, y los totales de clientes al día, casilleros ocupados y asistencias de los dos programas.
+4. Pulse **Abrir informe en Excel**. Tiene tres hojas:
+   - **Diferencias:** lo que conviene revisar, cliente por cliente: no está en el sistema nuevo, otro nombre, otro documento, activo en uno e inactivo en el otro, **vence antes** en el sistema nuevo u otro casillero.
+   - **Avisos:** cambios normales del día a día, por ejemplo un cliente que **renovó en el sistema nuevo** y por eso vence después, o un documento que quedó «Sin documento» al importar.
+   - **Resumen.**
+
+Los clientes inscritos solo en el sistema nuevo se cuentan en el resumen, pero no son una diferencia.

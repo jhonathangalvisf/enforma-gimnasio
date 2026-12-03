@@ -32,6 +32,8 @@ from gimnasio.modelos import (
     InvitadoAsistencia, Membresia, Plan, ahora_utc,
 )
 from gimnasio.servicios import auditoria
+from gimnasio.servicios import comparacion_importacion as comparacion
+from gimnasio.servicios.comparacion_importacion import ResultadoComparacion
 from gimnasio.servicios.clientes import CLAVE_CONSECUTIVO, TIPO_SIN_DOCUMENTO
 from gimnasio.servicios.errores import ErrorValidacion
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, exigir
@@ -187,6 +189,42 @@ class ServicioImportacion:
             else:
                 sesion.rollback()
         resultado.ruta_informe = self._informe(trabajo, resultado, carpeta, ahora)
+        return resultado
+
+    def comparar(self, actual: UsuarioActual, carpeta: Path | str) -> ResultadoComparacion:
+        """Compara los clientes del sistema nuevo con una copia de la carpeta DB3.
+
+        No guarda nada en la base (solo la auditoría): se puede repetir cada vez que se
+        traiga una copia nueva de la carpeta del programa anterior.
+        """
+        exigir(actual, Permiso.IMPORTAR_DATOS)
+        carpeta = limpiar_ruta(carpeta)
+        if not str(carpeta) or str(carpeta) == ".":
+            raise ErrorValidacion("Elija la carpeta DB3 del programa anterior.")
+        if not carpeta.is_dir():
+            raise ErrorValidacion(
+                f"No se encontró la carpeta «{carpeta}». Pulse «Elegir carpeta…» y búsquela.")
+        ahora = self._reloj()
+        with self._fabrica() as sesion:
+            usuario_vigente(sesion, actual)
+        trabajo = self._carpeta_trabajo(ahora)
+        origen = self._copiar_origen(carpeta, trabajo / "origen")
+        try:
+            datos = pa.leer_carpeta(origen, self.hoy())
+        except pa.ErrorCarpeta as e:
+            raise ErrorValidacion(str(e)) from e
+        with self._fabrica() as sesion:
+            resultado = comparacion.comparar(sesion, datos, self.hoy())
+            auditoria.registrar(
+                sesion, "comparacion_programa_anterior", "clientes", usuario_id=actual.id,
+                detalle={"carpeta": str(carpeta), "clientes": resultado.clientes_anterior,
+                         "con_diferencias": resultado.con_diferencias,
+                         "faltan": resultado.faltan},
+                momento=ahora,
+            )
+            sesion.commit()
+        resultado.ruta_informe = comparacion.informe_excel(
+            resultado, trabajo / "comparacion_programa_anterior.xlsx", carpeta, ahora)
         return resultado
 
     # --- preparación ------------------------------------------------------------
@@ -452,5 +490,5 @@ class ServicioImportacion:
         return ruta
 
 
-__all__ = ["ServicioImportacion", "ResultadoImportacion", "CLAVE_IMPORTADO", "NOMBRE_PLAN",
+__all__ = ["ServicioImportacion", "ResultadoImportacion", "ResultadoComparacion", "CLAVE_IMPORTADO", "NOMBRE_PLAN",
            "limpiar_ruta"]

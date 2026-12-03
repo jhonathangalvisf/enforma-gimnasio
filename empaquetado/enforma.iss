@@ -1,7 +1,7 @@
 ﻿; Instalador de Enforma (Inno Setup 6).
 ;
 ; Compilar (desde la raíz del proyecto, después de PyInstaller y del manual en PDF):
-;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=1.1.8 empaquetado\enforma.iss
+;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=1.1.9 empaquetado\enforma.iss
 ; Lo hacen solos construir.bat y el workflow .github/workflows/windows.yml.
 ;
 ; Los datos del gimnasio (base, fotos, copias, recibos) NO viven aquí: están en
@@ -9,7 +9,7 @@
 ; nunca los toca.
 
 #ifndef Version
-  #define Version "1.1.8"
+  #define Version "1.1.9"
 #endif
 
 [Setup]

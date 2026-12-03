@@ -98,6 +98,10 @@ Recepción ya no muestra la lista al lado de la tarjeta, para que la tarjeta se 
 | **Ctrl +** / **Ctrl −** / **Ctrl 0** | Agranda, achica o deja normal la letra. El tamaño se recuerda en este computador. |
 | **F1** | Abre esta ayuda. |
 
+## Guía impresa
+
+En el menú **Ayuda** está el botón **Imprimir guía de Recepción**: una hoja con letra grande con lo esencial de esta pantalla, para tener al lado del computador.
+
 ## Preguntas frecuentes
 
 **¿Por qué Recepción no cierra la sesión sola como las demás pantallas?**

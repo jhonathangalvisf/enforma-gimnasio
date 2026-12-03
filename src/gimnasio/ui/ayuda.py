@@ -8,8 +8,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QUrl, Qt
-from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QDesktopServices, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QTextBrowser, QTextEdit,
     QVBoxLayout, QWidget,
@@ -20,7 +22,7 @@ from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio
 from gimnasio.servicios.permisos import UsuarioActual
 from gimnasio.texto import normalizar
-from gimnasio.ui.comunes import etiqueta
+from gimnasio.ui.comunes import boton, etiqueta, mostrar_error
 
 COLOR_RESALTADO = "#ffe08a"
 
@@ -235,12 +237,35 @@ class PantallaAyuda(QWidget):
         super().__init__()
         capa = QVBoxLayout(self)
         capa.setContentsMargins(24, 20, 24, 20)
-        capa.addWidget(etiqueta("Ayuda", "tituloPantalla"))
-        capa.addWidget(etiqueta(
+        self._servicios, self._actual = servicios, actual
+        self.ruta_guia: Path | None = None
+        encabezado = QHBoxLayout()
+        textos = QVBoxLayout()
+        textos.addWidget(etiqueta("Ayuda", "tituloPantalla"))
+        textos.addWidget(etiqueta(
             "Cómo funciona cada módulo, explicado paso a paso. Elija un tema o busque una "
             "palabra.", "textoSuave"))
+        encabezado.addLayout(textos, 1)
+        self.boton_guia = boton("Imprimir guía de Recepción")
+        self.boton_guia.setToolTip(
+            "Hoja con letra grande para tener al lado del computador de la entrada.")
+        self.boton_guia.clicked.connect(self.imprimir_guia)
+        encabezado.addWidget(self.boton_guia, 0, Qt.AlignmentFlag.AlignTop)
+        capa.addLayout(encabezado)
         self.visor = VisorAyuda(servicios, actual)
         capa.addWidget(self.visor, 1)
+
+    def imprimir_guia(self, abrir: bool = True) -> Path | None:
+        """Crea el PDF de la guía y lo abre en el visor de PDF para imprimirlo."""
+        try:
+            self.ruta_guia = self._servicios.reportes.guia_recepcion(self._actual)
+        except (ErrorNegocio, OSError) as e:
+            mostrar_error(self, e if isinstance(e, ErrorNegocio) else ErrorNegocio(
+                f"No se pudo crear la guía ({e}). Cierre el PDF si está abierto y repita."))
+            return None
+        if abrir:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.ruta_guia)))
+        return self.ruta_guia
 
     def tema_ayuda(self) -> str | None:
         return self.visor.tema_actual

@@ -18,7 +18,9 @@ from PySide6.QtWidgets import (
 from gimnasio.formato import fecha_hora_local
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio
-from gimnasio.servicios.importacion import ResultadoImportacion, limpiar_ruta
+from gimnasio.servicios.importacion import (
+    ResultadoComparacion, ResultadoImportacion, limpiar_ruta,
+)
 from gimnasio.servicios.permisos import UsuarioActual
 from gimnasio.ui.comunes import boton, confirmar, etiqueta, mostrar_error
 
@@ -28,7 +30,9 @@ TEXTO_AYUDA = (
     "original no se modifica: se copia y se lee la copia.\n"
     "1. Pulse «Probar sin guardar» y revise el informe en Excel (hoja «Problemas»).\n"
     "2. Si todo está bien, pulse «Importar de verdad». Antes se hace una copia de "
-    "seguridad. Solo se puede importar una vez."
+    "seguridad. Solo se puede importar una vez.\n"
+    "3. Mientras usen los dos programas, copie de nuevo la carpeta DB3 y pulse «Comparar con "
+    "el programa anterior» para revisar que los clientes, vencimientos y casilleros coincidan."
 )
 
 
@@ -37,6 +41,8 @@ class PestanaImportacion(QWidget):
         super().__init__()
         self._servicios, self._actual = servicios, actual
         self.resultado: ResultadoImportacion | None = None
+        self.comparacion: ResultadoComparacion | None = None
+        self._ruta_informe: Path | None = None
         capa = QVBoxLayout(self)
         capa.addWidget(etiqueta(TEXTO_AYUDA))
         # El botón va primero para que siempre se vea, aunque la ventana sea angosta.
@@ -57,10 +63,16 @@ class PestanaImportacion(QWidget):
         self.boton_probar.clicked.connect(self.probar)
         self.boton_importar = boton("Importar de verdad")
         self.boton_importar.clicked.connect(self.importar)
+        self.boton_comparar = boton("Comparar con el programa anterior")
+        self.boton_comparar.setToolTip(
+            "Revisa que los clientes del sistema nuevo coincidan con el programa anterior. "
+            "No guarda nada.")
+        self.boton_comparar.clicked.connect(self.comparar)
         self.boton_informe = boton("Abrir informe en Excel")
         self.boton_informe.clicked.connect(self.abrir_informe)
         self.boton_informe.setEnabled(False)
-        for b in (self.boton_probar, self.boton_importar, self.boton_informe):
+        for b in (self.boton_probar, self.boton_importar, self.boton_comparar,
+                  self.boton_informe):
             botones.addWidget(b)
         botones.addStretch(1)
         capa.addLayout(botones)
@@ -137,9 +149,34 @@ class PestanaImportacion(QWidget):
         if self.resultado.ruta_backup:
             texto += f"\nCopia de seguridad previa: {self.resultado.ruta_backup}"
         self.resumen.setPlainText(texto)
-        self.boton_informe.setEnabled(self.resultado.ruta_informe is not None)
+        self._ruta_informe = self.resultado.ruta_informe
+        self.boton_informe.setEnabled(self._ruta_informe is not None)
         self.actualizar_estado()
 
+    def comparar(self) -> None:
+        carpeta = self._carpeta()
+        if carpeta is None:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.comparacion = self._servicios.importacion.comparar(self._actual, carpeta)
+        except ErrorNegocio as e:
+            QApplication.restoreOverrideCursor()
+            mostrar_error(self, e)
+            return
+        QApplication.restoreOverrideCursor()
+        r = self.comparacion
+        conclusion = (
+            "Todo coincide." if r.con_diferencias == 0 else
+            f"Hay {r.con_diferencias} cliente(s) con diferencias: revise la hoja "
+            "«Diferencias» del informe.")
+        texto = f"Comparación con el programa anterior\n{conclusion}\n\n{r.texto}"
+        if r.ruta_informe:
+            texto += f"\n\nInforme: {r.ruta_informe}"
+        self.resumen.setPlainText(texto)
+        self._ruta_informe = r.ruta_informe
+        self.boton_informe.setEnabled(self._ruta_informe is not None)
+
     def abrir_informe(self) -> None:
-        if self.resultado and self.resultado.ruta_informe:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.resultado.ruta_informe)))
+        if self._ruta_informe:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._ruta_informe)))
