@@ -105,7 +105,8 @@ def _numero(texto: str | None) -> str:
     return limpio or ("0" if texto and texto.strip() else "")
 
 
-def _nombre(texto: str) -> str:
+def nombre_normalizado(texto: str) -> str:
+    """Nombre sin tildes, mayúsculas, asteriscos ni espacios de más (para comparar)."""
     return " ".join(normalizar(texto).replace("*", " ").split())
 
 
@@ -154,7 +155,7 @@ def comparar(sesion: Session, datos: pa.DatosAntiguos, hoy: date) -> ResultadoCo
             propias.append(Diferencia(viejo.codigo, nombre_nuevo, aspecto, antes, ahora,
                                       gravedad, nota))
 
-        if _nombre(nombre_viejo) != _nombre(nombre_nuevo):
+        if nombre_normalizado(nombre_viejo) != nombre_normalizado(nombre_nuevo):
             anotar("Nombre", nombre_viejo, nombre_nuevo)
 
         if nuevo.documento != viejo.documento:
