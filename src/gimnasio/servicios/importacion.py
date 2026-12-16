@@ -70,6 +70,7 @@ class ResultadoImportacion:
     vigencias_extendidas: int = 0
     casilleros_extendidos: int = 0
     diferencias: int = 0  # datos distintos que no se cambiaron en el sistema nuevo
+    avisos_repetidos: int = 0  # avisos de lectura de clientes que ya estaban (no se repiten)
     problemas: list[pa.Problema] = field(default_factory=list)
     ruta_informe: Path | None = None
     ruta_backup: Path | None = None
@@ -96,6 +97,8 @@ class ResultadoImportacion:
                 ("Vigencias extendidas", n(self.vigencias_extendidas)),
                 ("Casilleros con vencimiento extendido", n(self.casilleros_extendidos)),
                 ("Datos distintos (no se cambiaron)", n(self.diferencias)),
+                ("Avisos ya revisados en importaciones anteriores (no se repiten)",
+                 n(self.avisos_repetidos)),
             ]
         lineas.append(("Problemas anotados", n(len(self.problemas))))
         return lineas
@@ -386,6 +389,13 @@ class ServicioImportacion:
                 r.vigentes += c.fecha_fin >= hoy
 
         if ya_estaban:
+            # Los avisos de lectura de esos clientes (sin documento, sexo desconocido...)
+            # ya salieron la primera vez y se corrigen en el sistema nuevo: no se repiten.
+            codigos = {c.codigo for c, _ in ya_estaban}
+            antes = len(r.problemas)
+            r.problemas = [p for p in r.problemas
+                           if not (p.tabla == t and p.referencia in codigos)]
+            r.avisos_repetidos = antes - len(r.problemas)
             fin_nuevo = dict(sesion.execute(
                 select(Membresia.cliente_id, func.max(Membresia.fecha_fin))
                 .where(Membresia.estado != "anulada").group_by(Membresia.cliente_id)).all())
@@ -471,7 +481,9 @@ class ServicioImportacion:
             existentes[int(sin_ceros) if sin_ceros.isdigit() else casillero.numero] = casillero
         activas = list(sesion.scalars(select(CasilleroAsignacion).where(
             CasilleroAsignacion.fecha_liberacion.is_(None))))
-        ocupados = {a.casillero_id for a in activas}
+        ocupados = {a.casillero_id: a.cliente_id for a in activas}
+        numero_de = {cas.id: cas.numero for cas in existentes.values()}
+        codigo_de = dict(sesion.execute(select(Cliente.id, Cliente.codigo)).all())
         del_cliente = {a.cliente_id: a for a in activas}
         for c in datos.casilleros:
             casillero = existentes.get(int(c.numero))
@@ -480,6 +492,7 @@ class ServicioImportacion:
                 sesion.add(casillero)
                 sesion.flush()
                 existentes[int(c.numero)] = casillero
+                numero_de[casillero.id] = casillero.numero
                 r.casilleros_creados += 1
             if not c.codigo_cliente:
                 continue
@@ -494,10 +507,19 @@ class ServicioImportacion:
                     propia.fecha_vencimiento = c.fecha_fin
                     r.casilleros_extendidos += 1
                 continue
-            if casillero.id in ocupados or propia is not None:
+            if propia is not None:
                 r.problemas.append(pa.Problema(
-                    t, c.fila, c.numero, "El casillero o el cliente ya tienen una asignación "
-                    "en el sistema nuevo.", "No se asigna."))
+                    t, c.fila, c.numero,
+                    f"En el programa anterior es del cliente {c.codigo_cliente}, pero en el "
+                    f"sistema nuevo ese cliente ya tiene el casillero "
+                    f"{numero_de.get(propia.casillero_id, '?')}.", "No se cambia."))
+                continue
+            if casillero.id in ocupados:
+                r.problemas.append(pa.Problema(
+                    t, c.fila, c.numero,
+                    f"En el programa anterior es del cliente {c.codigo_cliente}, pero en el "
+                    f"sistema nuevo lo tiene el cliente "
+                    f"{codigo_de.get(ocupados[casillero.id], '?')}.", "No se cambia."))
                 continue
             if casillero.estado == "mantenimiento":
                 r.problemas.append(pa.Problema(
@@ -511,7 +533,7 @@ class ServicioImportacion:
             )
             sesion.add(asignacion)
             casillero.estado = "ocupado"
-            ocupados.add(casillero.id)
+            ocupados[casillero.id] = cliente_id
             del_cliente[cliente_id] = asignacion
             r.casilleros_ocupados += 1
         sesion.flush()

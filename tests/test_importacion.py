@@ -253,6 +253,13 @@ def test_importar_de_verdad(servicios, admin, fabrica, db3):
     assert (r2.asistencias, r2.vigencias_extendidas, r2.casilleros_ocupados) == (0, 0, 0)
     assert (r2.invitados, r2.visitas_invitados, r2.diferencias) == (0, 0, 0)
     assert contar(fabrica, Asistencia) == 2 and contar(fabrica, Membresia) == 4
+    # Los avisos de lectura de los clientes que ya estaban no se repiten.
+    assert r.problemas and any(p.tabla == "ENCLIE.DBF" for p in r.problemas)
+    assert r2.avisos_repetidos > 0
+    assert not any(p.tabla == "ENCLIE.DBF" and p.referencia in {"000001", "000003", "000245"}
+                   for p in r2.problemas)
+    # El casillero 4 del cliente 1 se explica con el número que ya tiene.
+    assert any("ya tiene el casillero 002" in p.descripcion for p in r2.problemas)
 
 
 def test_sin_copia_de_seguridad_no_importa(servicios, admin, fabrica, db3):

@@ -1,6 +1,6 @@
 # Progreso
 
-## Actualizar datos desde el programa anterior ✅ (16/12/2026, versión 1.1.11)
+## Actualizar datos desde el programa anterior ✅ (16/12/2026, versiones 1.1.11 y 1.1.12)
 
 ### Qué pidió el dueño
 - El botón «Importar de verdad» estaba apagado porque ya se había importado una vez (en las pruebas). El dueño quiere traer los datos del programa viejo **cada vez que quiera**, mientras usa los dos programas, sin apartar la base.
@@ -16,6 +16,7 @@
 - **No** se cambian nombre, teléfono ni estado de los clientes que ya estaban: las diferencias van a la hoja Problemas («Nombre distinto», «Teléfono distinto», «Estado distinto»). Si el código es de otra persona (otro documento), el cliente no se toca.
 - Cada actualización hace antes la copia de seguridad obligatoria y queda en la auditoría como `actualizacion_programa_anterior` (la primera sigue siendo `importacion_programa_anterior`).
 - Ayuda de Configuración y especificación (tabla de permisos) actualizadas.
+- **1.1.12, tras la primera prueba del dueño** (1.030 problemas anotados, de ellos unos 950 eran los mismos avisos de lectura de la importación de noviembre: «No tiene documento», «Sexo desconocido», documentos repetidos): en una actualización ya no se repiten los avisos de lectura de los clientes que ya estaban; el resumen dice cuántos se omitieron. Los choques de casillero ahora dicen el número que ya tiene el cliente o el código de quien ocupa el casillero en el sistema nuevo.
 - Pruebas: `test_actualizar_suma_solo_lo_nuevo` y `test_codigo_de_otra_persona_no_se_toca` nuevas; ajustadas las que esperaban el bloqueo de la segunda importación. También se arregló `test_pantalla_configuracion_guarda_y_lista`, que fallaba desde el 04/12 porque el filtro de auditoría (últimos 7 días reales) no alcanzaba la fecha fija de las pruebas. **663 pruebas pasan** (6 omitidas fuera de Windows).
 
 ### Decisiones

@@ -96,7 +96,7 @@ Trae los datos del programa viejo del gimnasio (el de dBase, carpeta **DB3** con
 - **Casilleros:** si el cliente tiene casillero allá y aquí no, y está libre, se le asigna; si ya es el mismo y vence más tarde allá, se extiende. Si hay un choque, no se toca y queda en el informe.
 - **Invitados** nuevos y fechas de visita que falten.
 
-No se borra nada ni se cambian nombres, teléfonos ni el estado (activo o inactivo) de los clientes que ya están aquí. Si son distintos, salen en la hoja **Problemas** del informe para que los revise. Si un código es de otra persona (otro documento), ese cliente no se toca.
+No se borra nada ni se cambian nombres, teléfonos ni el estado (activo o inactivo) de los clientes que ya están aquí. Si son distintos, salen en la hoja **Problemas** del informe para que los revise. Si un código es de otra persona (otro documento), ese cliente no se toca. Los avisos de la primera importación (por ejemplo «No tiene documento») no se repiten en las actualizaciones: esos clientes se corrigen en su ficha.
 
 Qué se trae:
 
