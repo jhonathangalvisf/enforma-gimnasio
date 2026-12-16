@@ -1,6 +1,6 @@
 # Progreso
 
-## Actualizar datos desde el programa anterior ✅ (16/12/2026, versiones 1.1.11 y 1.1.12)
+## Actualizar datos desde el programa anterior ✅ (16/12/2026, versiones 1.1.11 a 1.1.13)
 
 ### Qué pidió el dueño
 - El botón «Importar de verdad» estaba apagado porque ya se había importado una vez (en las pruebas). El dueño quiere traer los datos del programa viejo **cada vez que quiera**, mientras usa los dos programas, sin apartar la base.
@@ -22,6 +22,7 @@
 ### Decisiones
 - **Decisión del dueño:** los pagos del programa anterior **solo extienden el vencimiento**; no entran a la caja ni a los reportes de ingresos (sus valores no son reales).
 - No se copian cambios de nombre o teléfono hechos en el programa anterior (el dueño aprobó el plan así).
+- **1.1.13, decisión del dueño:** un cliente inactivo en Enforma que en el programa anterior está activo y al día (vencimiento desde hoy) se **activa** al actualizar, con auditoría `cliente_activado` (origen «programa anterior»). Antes seguía inactivo aunque se le extendía la vigencia. También aplica a los que ya se extendieron en una actualización anterior. Al revés (activo aquí, inactivo allá) no se cambia; se anota.
 - Para pasar Enforma del PC personal al PC del gimnasio se usa lo que ya existe: copia de seguridad y **Copias de seguridad → Restaurar** con la misma contraseña.
 - Sin migración.
 

@@ -309,10 +309,14 @@ def test_actualizar_suma_solo_lo_nuevo(servicios, admin, fabrica, db3):
     con_copias(servicios, admin)
     servicios.importacion.importar(admin, db3, guardar=True)
     ana = servicios.clientes.buscar_rapido(admin, "000001")[0]
-    # En el sistema nuevo cambian el teléfono de Ana y la inactivan.
+    # En el sistema nuevo cambian el teléfono de Ana; Marta está vencida y la inactivan.
     datos = servicios.clientes.obtener_ficha(admin, ana.id).a_datos()
     datos.telefonos = ["3009998877"]
     servicios.clientes.modificar(admin, ana.id, datos)
+    marta = servicios.clientes.buscar_rapido(admin, "000245")[0]
+    with fabrica() as s:
+        s.get(Cliente, marta.id).estado = "inactivo"
+        s.commit()
 
     # En el programa anterior: Ana pagó otro mes y su casillero, vino otro día, hay un
     # cliente nuevo con casillero libre y un invitado volvió.
@@ -322,7 +326,7 @@ def test_actualizar_suma_solo_lo_nuevo(servicios, admin, fabrica, db3):
         dict(IDCLIE=2, CLIENTE="LOPEZ*JUAN", CC="1053000001", SEX="H", ACT="F",
              FCHAINI="20200101", FCHAFIN="20200130"),
         dict(IDCLIE=245, CLIENTE="RUIZ*MARTA", CC="10'289.575", SEX="M", ACT="T",
-             FCHAINI="20261021", FCHAFIN="20261120"),
+             FCHAINI="20261121", FCHAFIN="20261220"),  # Marta pagó allá
         dict(IDCLIE=300, CLIENTE="NUEVA*SOFIA", CC="1053000300", SEX="M", ACT="T",
              FCHAINI="20261201", FCHAFIN="20261231"),
     ])
@@ -358,7 +362,8 @@ def test_actualizar_suma_solo_lo_nuevo(servicios, admin, fabrica, db3):
     r = servicios.importacion.importar(admin, db3, guardar=True)
     assert r.ruta_backup and r.ruta_backup.exists()
     assert (r.clientes, r.clientes_existentes) == (1, 3)
-    assert (r.vigencias_extendidas, r.asistencias) == (1, 2)
+    assert (r.vigencias_extendidas, r.asistencias) == (2, 2)
+    assert r.clientes_activados == 1  # Marta: pagó allá y estaba inactiva aquí
     assert (r.casilleros_ocupados, r.casilleros_extendidos) == (1, 1)
     assert r.visitas_invitados == 1 and r.invitados == 0
     assert r.diferencias == 1  # el teléfono; no se cambia
@@ -366,6 +371,8 @@ def test_actualizar_suma_solo_lo_nuevo(servicios, admin, fabrica, db3):
 
     ficha = servicios.clientes.obtener_ficha(admin, ana.id)
     assert ficha.fecha_fin == date(2027, 1, 15) and ficha.telefonos == ["3009998877"]
+    ficha_marta = servicios.clientes.obtener_ficha(admin, marta.id)
+    assert ficha_marta.estado == "activo" and ficha_marta.vigencia == Vigencia.VIGENTE
     assert len(ficha.asistencias) == 3 and ficha.casillero == "002"
     sofia = servicios.clientes.obtener_ficha(
         admin, servicios.clientes.buscar_rapido(admin, "000300")[0].id)

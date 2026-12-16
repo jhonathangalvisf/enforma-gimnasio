@@ -9,8 +9,9 @@
   una copia de seguridad cifrada (si falla, no se guarda nada) y todo va en una sola
   transacción. La primera vez trae todo; las siguientes solo suman lo nuevo:
   clientes nuevos, vigencias más largas, asistencias e invitados que falten y
-  casilleros libres. Nunca borra ni acorta nada, ni cambia nombres, teléfonos o el
-  estado de los clientes que ya están en el sistema nuevo (las diferencias se anotan).
+  casilleros libres. Nunca borra ni acorta nada, ni cambia nombres ni teléfonos de los
+  clientes que ya están en el sistema nuevo (las diferencias se anotan). Un cliente
+  inactivo aquí que está activo y al día en el programa anterior se activa.
 - Siempre deja un informe en Excel con el resumen y los problemas fila por fila.
 - Los montos del programa anterior no son reales: las membresías se importan con
   precio 0 y sin pagos, así no entra dinero falso a la caja.
@@ -68,6 +69,7 @@ class ResultadoImportacion:
     visitas_invitados: int = 0  # incluye las visitas anteriores sin fecha
     clientes_existentes: int = 0  # ya estaban en el sistema nuevo
     vigencias_extendidas: int = 0
+    clientes_activados: int = 0  # inactivos que pagaron en el programa anterior
     casilleros_extendidos: int = 0
     diferencias: int = 0  # datos distintos que no se cambiaron en el sistema nuevo
     avisos_repetidos: int = 0  # avisos de lectura de clientes que ya estaban (no se repiten)
@@ -95,6 +97,7 @@ class ResultadoImportacion:
             lineas += [
                 ("Clientes que ya estaban", n(self.clientes_existentes)),
                 ("Vigencias extendidas", n(self.vigencias_extendidas)),
+                ("Clientes activados (pagaron y están al día)", n(self.clientes_activados)),
                 ("Casilleros con vencimiento extendido", n(self.casilleros_extendidos)),
                 ("Datos distintos (no se cambiaron)", n(self.diferencias)),
                 ("Avisos ya revisados en importaciones anteriores (no se repiten)",
@@ -204,6 +207,7 @@ class ServicioImportacion:
                         "carpeta": str(carpeta), "clientes": resultado.clientes,
                         "clientes_existentes": resultado.clientes_existentes,
                         "vigencias_extendidas": resultado.vigencias_extendidas,
+                        "clientes_activados": resultado.clientes_activados,
                         "casilleros_extendidos": resultado.casilleros_extendidos,
                         "membresias": resultado.membresias,
                         "asistencias": resultado.asistencias,
@@ -404,7 +408,6 @@ class ServicioImportacion:
                 .where(Contacto.tipo == "telefono", Contacto.principal.is_(True))).all())
             for c, cliente in ya_estaban:
                 r.clientes_existentes += 1
-                self._anotar_diferencias(c, cliente, telefono_nuevo.get(cliente.id), r)
                 fin = fin_nuevo.get(cliente.id)
                 if c.fecha_fin and (fin is None or c.fecha_fin > fin):
                     # Pagó en el programa anterior: se extiende la vigencia, nunca se acorta.
@@ -418,6 +421,21 @@ class ServicioImportacion:
                         precio_pactado=0, estado="activa", creado_por=actual.id, creado_en=ahora,
                     ))
                     r.vigencias_extendidas += 1
+                    fin = c.fecha_fin
+                if (cliente.estado == "inactivo" and c.activo and fin is not None
+                        and fin >= hoy):
+                    # Pagó en el programa anterior y está al día: se activa (decisión del
+                    # dueño, 16/12/2026), como al renovar en Recepción.
+                    cliente.estado = "activo"
+                    cliente.actualizado_en = ahora
+                    auditoria.registrar(
+                        sesion, "cliente_activado", "clientes", usuario_id=actual.id,
+                        entidad_id=cliente.id,
+                        detalle={"codigo": cliente.codigo, "origen": "programa anterior"},
+                        momento=ahora,
+                    )
+                    r.clientes_activados += 1
+                self._anotar_diferencias(c, cliente, telefono_nuevo.get(cliente.id), r)
         if contactos:
             sesion.execute(insert(Contacto), contactos)
         if membresias:
