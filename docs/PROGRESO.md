@@ -15,7 +15,7 @@
 - Cualquiera que pueda renovar puede cambiar el vencimiento, porque renovar ya pide la clave de administrador.
 
 ### Pendientes
-- `tests/test_ui.py::test_pantalla_configuracion_guarda_y_lista` falla también en `main` (la auditoría que muestra depende de la fecha real); no tiene que ver con este cambio.
+- Ninguno.
 
 ## Actualizar datos desde el programa anterior ✅ (16/12/2026, versiones 1.1.11 a 1.1.13)
 
