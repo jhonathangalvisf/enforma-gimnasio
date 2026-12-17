@@ -229,7 +229,20 @@ class DialogoMembresia(_DialogoBase):
         if propuesta.plan_id in self._planes:
             self.campo_plan.setCurrentIndex(self.campo_plan.findData(propuesta.plan_id))
         self.campo_inicio = campo_fecha(propuesta.fecha_inicio)
-        self.etiqueta_fin = etiqueta("")
+        # Vencimiento: se calcula desde el inicio y el plan, pero se puede cambiar a mano
+        # (17/12/2026). Si luego cambia el inicio o el plan, se vuelve a calcular.
+        self.campo_fin = campo_fecha(propuesta.fecha_inicio)
+        self.campo_fin.setObjectName("campoVence")
+        self.etiqueta_fin = etiqueta("", "textoSuave")
+        self.boton_fin_calculado = boton("Volver a la calculada")
+        self.boton_fin_calculado.setToolTip(
+            "Pone otra vez el vencimiento que corresponde al plan desde la fecha de inicio.")
+        fila_fin = QWidget()
+        capa_fin = QHBoxLayout(fila_fin)
+        capa_fin.setContentsMargins(0, 0, 0, 0)
+        capa_fin.addWidget(self.campo_fin)
+        capa_fin.addWidget(self.boton_fin_calculado)
+        capa_fin.addStretch(1)
         self.campo_precio = campo_pesos()
         self.campo_precio.setEnabled(actual.puede(Permiso.APLICAR_DESCUENTOS))
         self.campo_motivo = QLineEdit()
@@ -237,7 +250,8 @@ class DialogoMembresia(_DialogoBase):
         self.campo_motivo.setPlaceholderText("Obligatorio si cambia el precio del plan")
         self.formulario.addRow("Plan", self.campo_plan)
         self.formulario.addRow("Inicia", self.campo_inicio)
-        self.formulario.addRow("Vence", self.etiqueta_fin)
+        self.formulario.addRow("Vence", fila_fin)
+        self.formulario.addRow("", self.etiqueta_fin)
         self.formulario.addRow("Precio", self.campo_precio)
         self.etiqueta_motivo = QLabel("Motivo del descuento")
         self.formulario.addRow(self.etiqueta_motivo, self.campo_motivo)
@@ -287,6 +301,8 @@ class DialogoMembresia(_DialogoBase):
         self.boton_guardar.clicked.connect(self.guardar)
         self.campo_plan.currentIndexChanged.connect(self._al_cambiar_plan)
         self.campo_inicio.dateChanged.connect(self._actualizar_fin)
+        self.campo_fin.dateChanged.connect(self._mostrar_nota_fin)
+        self.boton_fin_calculado.clicked.connect(self._actualizar_fin)
         self.campo_precio.valueChanged.connect(self._al_cambiar_precio)
         self._al_cambiar_plan()
 
@@ -297,7 +313,8 @@ class DialogoMembresia(_DialogoBase):
         return self.solo_casillero is not None and self.solo_casillero.isChecked()
 
     def _al_cambiar_solo_casillero(self, solo: bool) -> None:
-        for campo in (self.campo_plan, self.campo_inicio, self.campo_motivo):
+        for campo in (self.campo_plan, self.campo_inicio, self.campo_fin,
+                      self.boton_fin_calculado, self.campo_motivo):
             campo.setEnabled(not solo)
         self.campo_precio.setEnabled(not solo and self._actual.puede(Permiso.APLICAR_DESCUENTOS))
         # Sin casilla propia mientras se paga solo el casillero (siempre se cobra).
@@ -327,12 +344,38 @@ class DialogoMembresia(_DialogoBase):
         self._actualizar_fin()
         self._al_cambiar_precio()
 
-    def _actualizar_fin(self) -> None:
+    def fin_calculado(self) -> date | None:
+        """Vencimiento que da el plan desde la fecha de inicio."""
         plan = self.plan_elegido()
-        self.etiqueta_fin.setText(
-            fecha(calcular_fecha_fin(leer_fecha(self.campo_inicio), plan.duracion_dias))
-            + "  (puede entrar hasta ese día inclusive)" if plan else "—"
-        )
+        if plan is None:
+            return None
+        return calcular_fecha_fin(leer_fecha(self.campo_inicio), plan.duracion_dias)
+
+    def _actualizar_fin(self) -> None:
+        """Pone en «Vence» la fecha calculada (al abrir y al cambiar inicio o plan)."""
+        calculado = self.fin_calculado()
+        if calculado is not None:
+            self.campo_fin.setDate(QDate(calculado.year, calculado.month, calculado.day))
+        self._mostrar_nota_fin()
+
+    def _mostrar_nota_fin(self) -> None:
+        if self.es_solo_casillero():
+            return
+        calculado = self.fin_calculado()
+        if calculado is None:
+            self.etiqueta_fin.setText("—")
+            self.boton_fin_calculado.setVisible(False)
+            return
+        a_mano = leer_fecha(self.campo_fin) != calculado
+        self.boton_fin_calculado.setVisible(a_mano)
+        if a_mano:
+            self.etiqueta_fin.setText(
+                f"✎ Cambiada a mano (según el plan vencería el {fecha(calculado)}). "
+                "Puede entrar hasta ese día inclusive.")
+        else:
+            self.etiqueta_fin.setText(
+                "Calculada desde la fecha de inicio. Puede entrar hasta ese día inclusive; "
+                "si hace falta, cámbiela a mano.")
 
     def _al_cambiar_precio(self) -> None:
         if self.es_solo_casillero():
@@ -360,7 +403,11 @@ class DialogoMembresia(_DialogoBase):
         con_casillero = self.casillero is not None and self.casillero.isChecked()
         if not asegurar_autorizacion(self, PARA_PAGO):
             return
+        if leer_fecha(self.campo_fin) < leer_fecha(self.campo_inicio):
+            self.mostrar_error("La fecha de vencimiento no puede ser anterior a la de inicio.")
+            return
         comunes = dict(fecha_inicio=leer_fecha(self.campo_inicio),
+                       fecha_fin=leer_fecha(self.campo_fin),
                        precio_pactado=self.campo_precio.value(),
                        motivo_descuento=self.campo_motivo.text(),
                        autorizacion=self._autorizacion)

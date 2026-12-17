@@ -33,7 +33,7 @@ Si quien trabaja es administrador, no se le pide nada.
 1. Abra la ficha del cliente y vaya a la pestaña **Membresías** y pulse **Renovar membresía (Ctrl+R)**. También puede hacerlo desde la lista de [Clientes](tema:clientes): seleccione al cliente y pulse **Renovar membresía** (o clic derecho → Renovar membresía). Desde Recepción, con el cliente en la tarjeta, presione **Renovar ahora (F2)**.
 2. **Siempre se pide la clave de un administrador antes de abrir la ventana**, también si el programa está abierto con un usuario administrador. Si la clave no es correcta o pulsa Cancelar, no se abre nada. Esa misma clave sirve para el cobro: no se vuelve a pedir al registrar.
 3. Siempre viene elegido el plan **Mensual**, para todos los clientes (al día, vencidos o inactivos), aunque antes hayan pagado otro plan. Cambie el plan a mano solo si el cliente quiere otro.
-4. Revise la fecha en que **inicia**. Debajo aparece hasta cuándo **vence**.
+4. Revise la fecha en que **inicia**. Debajo aparece hasta cuándo **vence**: se calcula sola desde la fecha de inicio, pero si hace falta puede cambiarla a mano. Si la cambia, aparece «Cambiada a mano» con la fecha que daba el plan y el botón **Volver a la calculada**. Si después cambia la fecha de inicio o el plan, el vencimiento se vuelve a calcular.
 5. En **Pago completo** el **monto** ya trae el valor total del plan y no se puede cambiar (no se reciben abonos). Elija el **método** (efectivo, tarjeta o transferencia) y la **referencia** (obligatoria con tarjeta o transferencia: el número de aprobación o de la transacción).
 6. Si el cliente también paga el **casillero**, marque **Pagar también el casillero (en el mismo recibo)**: si ya tiene uno, se renueva; si no, elija a mano uno libre de su zona. Ponga los días y el valor.
    - Si el cliente **no va a venir** este mes pero quiere dejar su casillero reservado, marque **Pagar SOLO el casillero**: el plan y las fechas de la mensualidad se apagan, se cobra solo el valor del casillero, sale su recibo y la vigencia de la membresía no cambia.
@@ -48,6 +48,7 @@ Cuando se pagan juntos, sale **un solo recibo con un solo número** (por ejemplo
 - Si el cliente **todavía está vigente**, la nueva membresía empieza **el día siguiente** a su vencimiento actual, para que no pierda días. (El administrador puede cambiar esta regla para que empiece hoy.)
 - Si **ya está vencido**, empieza **hoy** o en la fecha que se elija.
 - Recepción puede poner una fecha de inicio de hasta 30 días atrás; más atrás solo el administrador. Nunca más de 90 días adelante.
+- El vencimiento cambiado a mano no puede ser antes de la fecha de inicio ni más de un año después del que da el plan. Queda anotado en la auditoría junto con el vencimiento que daba el plan.
 - No se pueden vender membresías a clientes inactivos ni con planes desactivados.
 
 ### Solo pagos completos (no hay abonos)

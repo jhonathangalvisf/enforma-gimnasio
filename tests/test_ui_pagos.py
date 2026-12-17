@@ -50,7 +50,7 @@ def test_renovar_con_pago_completo_y_recibo(qapp, servicios, recepcion, plan, cl
     d.abrir = abridor = Abridor()
     assert d.campo_plan.currentData() == plan.id
     assert d.campo_precio.value() == 120_000 and not d.campo_precio.isEnabled()
-    assert d.etiqueta_fin.text().startswith("25/12/2026")
+    assert d.campo_fin.date() == QDate(2026, 12, 25) and "Calculada" in d.etiqueta_fin.text()
     # Solo pago completo: el monto es el precio y no se puede cambiar.
     assert d.pago.monto.value() == 120_000 and d.pago.monto.isReadOnly()
     assert not hasattr(d, "sin_pago")
@@ -65,6 +65,31 @@ def test_renovar_con_pago_completo_y_recibo(qapp, servicios, recepcion, plan, cl
     d2 = DialogoMembresia(servicios, recepcion, cliente)
     assert d2.campo_inicio.date() == QDate(2026, 12, 26)
     assert "saldo" not in d2.avisos.text()
+
+
+def test_vencimiento_editable_y_sigue_al_inicio(qapp, servicios, recepcion, plan, cliente):
+    """El vencimiento se calcula desde el inicio, se puede cambiar a mano y, si luego
+    cambia el inicio, se vuelve a calcular."""
+    d = DialogoMembresia(servicios, recepcion, cliente)
+    d.abrir_recibo.setChecked(False)
+    assert d.campo_fin.isEnabled() and d.boton_fin_calculado.isHidden()
+    d.campo_inicio.setDate(QDate(2026, 12, 1))
+    assert d.campo_fin.date() == QDate(2026, 12, 31)
+    d.campo_fin.setDate(QDate(2027, 1, 5))
+    assert "Cambiada a mano" in d.etiqueta_fin.text() and "31/12/2026" in d.etiqueta_fin.text()
+    assert not d.boton_fin_calculado.isHidden()
+    d.boton_fin_calculado.click()
+    assert d.campo_fin.date() == QDate(2026, 12, 31) and d.boton_fin_calculado.isHidden()
+    d.campo_fin.setDate(QDate(2027, 1, 5))
+    d.campo_inicio.setDate(QDate(2026, 11, 26))  # cambiar el inicio recalcula
+    assert d.campo_fin.date() == QDate(2026, 12, 25)
+    d.campo_fin.setDate(QDate(2026, 11, 20))
+    d.guardar()
+    assert "anterior" in d.error.text() and d.resultado is None
+    d.campo_fin.setDate(QDate(2027, 1, 10))
+    d.guardar()
+    assert d.resultado.fecha_fin == date(2027, 1, 10)
+    assert servicios.clientes.obtener_ficha(recepcion, cliente).fecha_fin == date(2027, 1, 10)
 
 
 def test_admin_cambia_precio_con_motivo(qapp, servicios, admin, plan, cliente):
