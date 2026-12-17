@@ -29,8 +29,10 @@ TEXTO_AYUDA = (
     "ENCLIE.DBF), o pegue su ruta. La carpeta "
     "original no se modifica: se copia y se lee la copia.\n"
     "1. Pulse «Probar sin guardar» y revise el informe en Excel (hoja «Problemas»).\n"
-    "2. Si todo está bien, pulse «Importar de verdad». Antes se hace una copia de "
-    "seguridad. Solo se puede importar una vez.\n"
+    "2. Si todo está bien, pulse «Actualizar datos». Antes se hace una copia de "
+    "seguridad. Se puede repetir cuantas veces quiera: la primera vez trae todo y las "
+    "siguientes solo suman lo nuevo (clientes nuevos, vencimientos más largos, asistencias, "
+    "casilleros e invitados). No borra ni cambia lo que ya está en este programa.\n"
     "3. Mientras usen los dos programas, copie de nuevo la carpeta DB3 y pulse «Comparar con "
     "el programa anterior» para revisar que los clientes, vencimientos y casilleros coincidan."
 )
@@ -61,7 +63,7 @@ class PestanaImportacion(QWidget):
         botones = QHBoxLayout()
         self.boton_probar = boton("Probar sin guardar", principal=True)
         self.boton_probar.clicked.connect(self.probar)
-        self.boton_importar = boton("Importar de verdad")
+        self.boton_importar = boton("Actualizar datos")
         self.boton_importar.clicked.connect(self.importar)
         self.boton_comparar = boton("Comparar con el programa anterior")
         self.boton_comparar.setToolTip(
@@ -88,10 +90,9 @@ class PestanaImportacion(QWidget):
             cuando = self._servicios.importacion.ya_importado(self._actual)
         except ErrorNegocio:
             cuando = None
-        self.boton_importar.setEnabled(cuando is None)
         self.estado.setText(
-            f"Los datos del programa anterior ya se importaron el {fecha_hora_local(cuando)}."
-            if cuando else "Aún no se han importado los datos del programa anterior.")
+            f"Última actualización desde el programa anterior: {fecha_hora_local(cuando)}."
+            if cuando else "Aún no se han pasado los datos del programa anterior.")
 
     def elegir_carpeta(self) -> None:
         carpeta = QFileDialog.getExistingDirectory(
@@ -122,10 +123,11 @@ class PestanaImportacion(QWidget):
         if self._carpeta() is None:
             return
         if not confirmar(
-            self, "Importar datos",
-            "Se van a guardar los clientes, vigencias, asistencias, casilleros e invitados "
-            "del programa anterior. Antes se hará una copia de seguridad. Esto se hace una "
-            "sola vez. ¿Ya revisó el informe de la prueba?",
+            self, "Actualizar datos",
+            "Se van a guardar los clientes nuevos, vencimientos, asistencias, casilleros e "
+            "invitados del programa anterior. No se borra ni se cambia nada de lo que ya "
+            "está en este programa. Antes se hará una copia de seguridad. "
+            "¿Ya revisó el informe de la prueba?",
         ):
             return
         self._ejecutar(guardar=True)

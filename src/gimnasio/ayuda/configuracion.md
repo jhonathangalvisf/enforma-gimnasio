@@ -86,7 +86,17 @@ Trae los datos del programa viejo del gimnasio (el de dBase, carpeta **DB3** con
 
 1. Pulse **Elegir carpeta…** (a la izquierda del campo) y busque la carpeta **DB3** (la que tiene `ENCLIE.DBF`). También puede pegar su ruta en el campo, con o sin comillas (como la copia Windows con «Copiar como ruta»).
 2. Pulse **Probar sin guardar**. No se guarda nada; se crea un **informe en Excel** con el resumen y la hoja **Problemas** (fila por fila: qué estaba mal y qué se hizo). Ábralo con **Abrir informe en Excel**.
-3. Si está de acuerdo, pulse **Importar de verdad**. Antes se hace una **copia de seguridad** (configure primero la contraseña de las copias); si la copia falla, no se importa nada. Solo se puede importar **una vez**.
+3. Si está de acuerdo, pulse **Actualizar datos**. Antes se hace una **copia de seguridad** (configure primero la contraseña de las copias); si la copia falla, no se guarda nada.
+
+**Se puede repetir cuantas veces quiera** mientras usen los dos programas: copie de nuevo la carpeta DB3 y pulse **Actualizar datos**. La primera vez se trae todo; las siguientes solo se **suma lo nuevo**:
+
+- **Clientes nuevos** (código que no está en este programa).
+- **Vencimientos:** si en el programa anterior el cliente vence **más tarde**, se le extiende la vigencia. Nunca se acorta.
+- **Asistencias** que falten (un día que ya tiene ingreso del cliente no se repite).
+- **Casilleros:** si el cliente tiene casillero allá y aquí no, y está libre, se le asigna; si ya es el mismo y vence más tarde allá, se extiende. Si hay un choque, no se toca y queda en el informe.
+- **Invitados** nuevos y fechas de visita que falten.
+
+No se borra nada ni se cambian nombres ni teléfonos de los clientes que ya están aquí. Un cliente **inactivo** aquí que en el programa anterior está activo y **al día** (pagó allá) se **activa**. Si son distintos, salen en la hoja **Problemas** del informe para que los revise. Si un código es de otra persona (otro documento), ese cliente no se toca. Los avisos de la primera importación (por ejemplo «No tiene documento») no se repiten en las actualizaciones: esos clientes se corrigen en su ficha.
 
 Qué se trae:
 

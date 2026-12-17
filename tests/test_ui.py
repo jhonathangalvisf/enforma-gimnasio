@@ -9,7 +9,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QDate, Qt  # noqa: E402
 from PySide6.QtGui import QKeySequence  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
@@ -96,6 +96,8 @@ def test_pantalla_configuracion_guarda_y_lista(qapp, servicios, admin, recepcion
     assert servicios.configuracion.obtener("dias_por_vencer") == 8
     assert "1 cambio" in p.parametros.mensaje.text()
     assert p.usuarios.tabla.rowCount() == 2
+    # Las pruebas usan un reloj fijo (26/11/2026): el filtro debe incluir esa fecha.
+    p.auditoria.desde.setDate(QDate(2026, 1, 1))
     p.auditoria.buscar()
     assert p.auditoria.tabla.rowCount() >= 3
 

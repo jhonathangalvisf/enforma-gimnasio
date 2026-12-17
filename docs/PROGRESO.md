@@ -1,5 +1,31 @@
 # Progreso
 
+## Actualizar datos desde el programa anterior ✅ (16/12/2026, versiones 1.1.11 a 1.1.13)
+
+### Qué pidió el dueño
+- El botón «Importar de verdad» estaba apagado porque ya se había importado una vez (en las pruebas). El dueño quiere traer los datos del programa viejo **cada vez que quiera**, mientras usa los dos programas, sin apartar la base.
+
+### Qué se hizo
+- El botón se llama ahora **«Actualizar datos»** (Configuración → Importar datos) y siempre está habilitado. Debajo dice la fecha de la última actualización.
+- `ServicioImportacion.importar(..., guardar=True)` ya no se bloquea tras la primera vez. La primera vez trae todo, como antes; las siguientes (`ResultadoImportacion.actualizacion`) **solo suman lo nuevo**:
+  - Clientes con código nuevo: completos (teléfono, vigencia, asistencias, casillero).
+  - Clientes que ya estaban (mismo código y mismo documento, o alguno «Sin documento»): si en el programa anterior vencen **más tarde**, se agrega una membresía «Programa anterior» ($0) desde el día siguiente a su vencimiento actual. Nunca se acorta.
+  - Asistencias: se agregan las de días en que el cliente no tiene ningún registro.
+  - Casilleros: si el cliente no tiene y el casillero está libre, se asigna; si ya tiene ese mismo y allá vence más tarde, se extiende su vencimiento. Choques: no se tocan y se anotan.
+  - Invitados nuevos y fechas de visita que falten.
+- **No** se cambian nombre, teléfono ni estado de los clientes que ya estaban: las diferencias van a la hoja Problemas («Nombre distinto», «Teléfono distinto», «Estado distinto»). Si el código es de otra persona (otro documento), el cliente no se toca.
+- Cada actualización hace antes la copia de seguridad obligatoria y queda en la auditoría como `actualizacion_programa_anterior` (la primera sigue siendo `importacion_programa_anterior`).
+- Ayuda de Configuración y especificación (tabla de permisos) actualizadas.
+- **1.1.12, tras la primera prueba del dueño** (1.030 problemas anotados, de ellos unos 950 eran los mismos avisos de lectura de la importación de noviembre: «No tiene documento», «Sexo desconocido», documentos repetidos): en una actualización ya no se repiten los avisos de lectura de los clientes que ya estaban; el resumen dice cuántos se omitieron. Los choques de casillero ahora dicen el número que ya tiene el cliente o el código de quien ocupa el casillero en el sistema nuevo.
+- Pruebas: `test_actualizar_suma_solo_lo_nuevo` y `test_codigo_de_otra_persona_no_se_toca` nuevas; ajustadas las que esperaban el bloqueo de la segunda importación. También se arregló `test_pantalla_configuracion_guarda_y_lista`, que fallaba desde el 04/12 porque el filtro de auditoría (últimos 7 días reales) no alcanzaba la fecha fija de las pruebas. **663 pruebas pasan** (6 omitidas fuera de Windows).
+
+### Decisiones
+- **Decisión del dueño:** los pagos del programa anterior **solo extienden el vencimiento**; no entran a la caja ni a los reportes de ingresos (sus valores no son reales).
+- No se copian cambios de nombre o teléfono hechos en el programa anterior (el dueño aprobó el plan así).
+- **1.1.13, decisión del dueño:** un cliente inactivo en Enforma que en el programa anterior está activo y al día (vencimiento desde hoy) se **activa** al actualizar, con auditoría `cliente_activado` (origen «programa anterior»). Antes seguía inactivo aunque se le extendía la vigencia. También aplica a los que ya se extendieron en una actualización anterior. Al revés (activo aquí, inactivo allá) no se cambia; se anota.
+- Para pasar Enforma del PC personal al PC del gimnasio se usa lo que ya existe: copia de seguridad y **Copias de seguridad → Restaurar** con la misma contraseña.
+- Sin migración.
+
 ## Clientes que no han regresado y borrar pagos de un cliente ✅ (03/12/2026, versión 1.1.10)
 
 ### Qué pidió el dueño
