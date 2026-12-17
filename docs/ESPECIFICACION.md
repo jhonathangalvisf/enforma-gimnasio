@@ -32,7 +32,7 @@ Aplicación de escritorio para Windows, de un solo puesto (1 PC), sin nube, para
 | Reportes | Básicos (asistencia del día, casilleros, por vencer, invitados del día) | Todos |
 | Planes, precios, casilleros (crear/editar), configuración | ✖ | ✔ |
 | Usuarios, auditoría, backups y restauración | ✖ | ✔ |
-| Importar datos del programa anterior | ✖ | ✔ (una vez, con copia previa) |
+| Importar datos del programa anterior | ✖ | ✔ (se puede repetir para actualizar, con copia previa) |
 | Ayuda | ✔ | ✔ |
 
 Los permisos se validan en la capa de servicios, no solo ocultando botones. La "clave de administrador" es el usuario y la contraseña de un administrador activo: el servicio entrega una autorización que vive en memoria, vence pronto y se gasta con la operación (un cobro; la inscripción y su primer cobro; o el módulo Pagos mientras esté abierto). Queda en la auditoría quién autorizó.

@@ -5,8 +5,13 @@
   `<datos>/importaciones/<fecha_hora>/origen/` y lee esa copia.
 - **Modo prueba** (por defecto): hace todo dentro de una transacción y al final la
   deshace, así el informe muestra exactamente lo que pasaría sin guardar nada.
-- **Importar de verdad**: solo una vez por base; antes hace una copia de seguridad
-  cifrada (si falla, no se importa nada) y todo va en una sola transacción.
+- **Actualizar datos** (guardar): se puede repetir cuantas veces se quiera. Antes hace
+  una copia de seguridad cifrada (si falla, no se guarda nada) y todo va en una sola
+  transacción. La primera vez trae todo; las siguientes solo suman lo nuevo:
+  clientes nuevos, vigencias más largas, asistencias e invitados que falten y
+  casilleros libres. Nunca borra ni acorta nada, ni cambia nombres ni teléfonos de los
+  clientes que ya están en el sistema nuevo (las diferencias se anotan). Un cliente
+  inactivo aquí que está activo y al día en el programa anterior se activa.
 - Siempre deja un informe en Excel con el resumen y los problemas fila por fila.
 - Los montos del programa anterior no son reales: las membresías se importan con
   precio 0 y sin pagos, así no entra dinero falso a la caja.
@@ -18,7 +23,7 @@ import secrets
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import func, insert, select
@@ -39,7 +44,7 @@ from gimnasio.servicios.errores import ErrorValidacion
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, exigir
 from gimnasio.servicios.sesion import Reloj, usuario_vigente
 
-CLAVE_IMPORTADO = "importacion_programa_anterior"  # fecha y hora (UTC) de la importación
+CLAVE_IMPORTADO = "importacion_programa_anterior"  # fecha y hora (UTC) de la última vez
 NOMBRE_PLAN = "Programa anterior"
 ARCHIVOS = (pa.TABLA_CLIENTES, pa.TABLA_PAGOS, pa.TABLA_ASISTENCIAS, pa.TABLA_CASILLEROS,
             pa.TABLA_INVITADOS)
@@ -50,6 +55,7 @@ HORA_VISITA_INVITADO = 12
 class ResultadoImportacion:
     guardado: bool
     leidos: dict[str, int]
+    actualizacion: bool = False  # ya se había importado antes: solo se suma lo nuevo
     clientes: int = 0
     clientes_activos: int = 0
     sin_documento: int = 0
@@ -61,15 +67,22 @@ class ResultadoImportacion:
     casilleros_ocupados: int = 0
     invitados: int = 0
     visitas_invitados: int = 0  # incluye las visitas anteriores sin fecha
+    clientes_existentes: int = 0  # ya estaban en el sistema nuevo
+    vigencias_extendidas: int = 0
+    clientes_activados: int = 0  # inactivos que pagaron en el programa anterior
+    casilleros_extendidos: int = 0
+    diferencias: int = 0  # datos distintos que no se cambiaron en el sistema nuevo
+    avisos_repetidos: int = 0  # avisos de lectura de clientes que ya estaban (no se repiten)
     problemas: list[pa.Problema] = field(default_factory=list)
     ruta_informe: Path | None = None
     ruta_backup: Path | None = None
 
     def lineas_resumen(self) -> list[tuple[str, str]]:
         n = lambda v: f"{v:,}".replace(",", ".")  # noqa: E731
-        return [
-            ("Modo", "Importación guardada" if self.guardado else "Prueba (no se guardó nada)"),
-            ("Clientes", f"{n(self.clientes)} ({n(self.clientes_activos)} activos)"),
+        lineas = [
+            ("Modo", "Datos guardados" if self.guardado else "Prueba (no se guardó nada)"),
+            ("Clientes nuevos" if self.actualizacion else "Clientes",
+             f"{n(self.clientes)} ({n(self.clientes_activos)} activos)"),
             ("Clientes «Sin documento»", n(self.sin_documento)),
             ("Membresías (vigencia anterior, sin valor)", n(self.membresias)),
             ("Clientes al día hoy", n(self.vigentes)),
@@ -79,8 +92,19 @@ class ResultadoImportacion:
             ("Casilleros ocupados", n(self.casilleros_ocupados)),
             ("Invitados", n(self.invitados)),
             ("Visitas de invitados", n(self.visitas_invitados)),
-            ("Problemas anotados", n(len(self.problemas))),
         ]
+        if self.actualizacion:
+            lineas += [
+                ("Clientes que ya estaban", n(self.clientes_existentes)),
+                ("Vigencias extendidas", n(self.vigencias_extendidas)),
+                ("Clientes activados (pagaron y están al día)", n(self.clientes_activados)),
+                ("Casilleros con vencimiento extendido", n(self.casilleros_extendidos)),
+                ("Datos distintos (no se cambiaron)", n(self.diferencias)),
+                ("Avisos ya revisados en importaciones anteriores (no se repiten)",
+                 n(self.avisos_repetidos)),
+            ]
+        lineas.append(("Problemas anotados", n(len(self.problemas))))
+        return lineas
 
     @property
     def texto(self) -> str:
@@ -100,6 +124,13 @@ def limpiar_ruta(texto: Path | str) -> Path:
     if limpio and ruta.is_file():
         ruta = ruta.parent
     return ruta
+
+
+def _misma_persona(c: pa.ClienteAntiguo, cliente: Cliente) -> bool:
+    """Mismo código y mismo documento (o alguno de los dos «Sin documento»)."""
+    return (c.tipo_documento == TIPO_SIN_DOCUMENTO
+            or cliente.tipo_documento == TIPO_SIN_DOCUMENTO
+            or c.documento == cliente.documento)
 
 
 def _utc(dia: date, hora: int) -> datetime:
@@ -123,7 +154,7 @@ class ServicioImportacion:
         return self._reloj().astimezone(cfg.ZONA_HORARIA).date()
 
     def ya_importado(self, actual: UsuarioActual) -> datetime | None:
-        """Cuándo se importó (UTC), o None si nunca."""
+        """Cuándo se guardaron por última vez los datos (UTC), o None si nunca."""
         exigir(actual, Permiso.IMPORTAR_DATOS)
         with self._fabrica() as sesion:
             return self._fecha_importado(sesion)
@@ -137,7 +168,7 @@ class ServicioImportacion:
 
     def importar(self, actual: UsuarioActual, carpeta: Path | str,
                  guardar: bool = False) -> ResultadoImportacion:
-        """Lee la carpeta DB3 y la importa (o solo la prueba, si `guardar` es False)."""
+        """Lee la carpeta DB3 y la importa o actualiza (o solo prueba, si `guardar` es False)."""
         exigir(actual, Permiso.IMPORTAR_DATOS)
         carpeta = limpiar_ruta(carpeta)
         if not str(carpeta) or str(carpeta) == ".":
@@ -146,11 +177,6 @@ class ServicioImportacion:
         with self._fabrica() as sesion:
             usuario_vigente(sesion, actual)
             anterior = self._fecha_importado(sesion)
-        if guardar and anterior:
-            raise ErrorValidacion(
-                f"Los datos del programa anterior ya se importaron el "
-                f"{fecha_hora_local(anterior)}. No se pueden importar dos veces."
-            )
         if not carpeta.is_dir():
             raise ErrorValidacion(
                 f"No se encontró la carpeta «{carpeta}». Pulse «Elegir carpeta…» y búsquela.")
@@ -165,17 +191,24 @@ class ServicioImportacion:
         if guardar:
             ruta_backup = self._copia_previa(actual)
 
-        resultado = ResultadoImportacion(guardado=guardar, leidos=dict(datos.leidos))
+        resultado = ResultadoImportacion(guardado=guardar, leidos=dict(datos.leidos),
+                                         actualizacion=anterior is not None)
         resultado.problemas = list(datos.problemas)
         resultado.ruta_backup = ruta_backup
         with self._fabrica() as sesion:
             self._cargar(sesion, actual, datos, resultado, ahora)
             if guardar:
                 sesion.merge(Config(clave=CLAVE_IMPORTADO, valor=ahora.isoformat()))
+                accion = ("actualizacion_programa_anterior" if resultado.actualizacion
+                          else "importacion_programa_anterior")
                 auditoria.registrar(
-                    sesion, "importacion_programa_anterior", "clientes", usuario_id=actual.id,
+                    sesion, accion, "clientes", usuario_id=actual.id,
                     detalle={
                         "carpeta": str(carpeta), "clientes": resultado.clientes,
+                        "clientes_existentes": resultado.clientes_existentes,
+                        "vigencias_extendidas": resultado.vigencias_extendidas,
+                        "clientes_activados": resultado.clientes_activados,
+                        "casilleros_extendidos": resultado.casilleros_extendidos,
                         "membresias": resultado.membresias,
                         "asistencias": resultado.asistencias,
                         "casilleros_ocupados": resultado.casilleros_ocupados,
@@ -290,18 +323,29 @@ class ServicioImportacion:
 
     def _cargar_clientes(self, sesion: Session, actual: UsuarioActual, datos: pa.DatosAntiguos,
                          r: ResultadoImportacion, ahora: datetime, hoy: date) -> dict[str, int]:
+        """Agrega los clientes nuevos y revisa los que ya estaban.
+
+        Devuelve código → id de todos los clientes del programa anterior que quedan en el
+        sistema nuevo (nuevos y los que ya estaban, si son la misma persona).
+        """
         t = pa.TABLA_CLIENTES
-        codigos = dict(sesion.execute(select(Cliente.codigo, Cliente.documento)).all())
-        documentos = set(codigos.values())
+        existentes = {e.codigo: e for e in sesion.scalars(select(Cliente))}
+        documentos = {e.documento for e in existentes.values()}
         nuevos: list[tuple[pa.ClienteAntiguo, Cliente]] = []
+        ids: dict[str, int] = {}
+        ya_estaban: list[tuple[pa.ClienteAntiguo, Cliente]] = []
         for c in datos.clientes:
-            if c.codigo in codigos:
-                igual = codigos[c.codigo] == c.documento
-                r.problemas.append(pa.Problema(
-                    t, c.fila, c.codigo,
-                    "Ese código ya existe en el sistema nuevo"
-                    + (" (mismo documento)." if igual else " con otra persona."),
-                    "No se importa este cliente ni sus asistencias ni su casillero."))
+            existente = existentes.get(c.codigo)
+            if existente is not None:
+                if _misma_persona(c, existente):
+                    ids[c.codigo] = existente.id
+                    ya_estaban.append((c, existente))
+                else:
+                    r.problemas.append(pa.Problema(
+                        t, c.fila, c.codigo,
+                        f"Ese código ya es de otra persona en el sistema nuevo "
+                        f"(documento {existente.documento}).",
+                        "No se actualiza este cliente ni sus asistencias ni su casillero."))
                 continue
             tipo, documento = c.tipo_documento, c.documento
             if tipo != TIPO_SIN_DOCUMENTO and documento in documentos:
@@ -323,9 +367,10 @@ class ServicioImportacion:
         sesion.add_all(cliente for _, cliente in nuevos)
         sesion.flush()
 
-        plan = self._plan(sesion) if any(c.fecha_fin for c, _ in nuevos) else None
+        plan: Plan | None = None
         contactos, membresias = [], []
         for c, cliente in nuevos:
+            ids[c.codigo] = cliente.id
             r.clientes += 1
             r.clientes_activos += c.activo
             r.sin_documento += cliente.tipo_documento == TIPO_SIN_DOCUMENTO
@@ -337,7 +382,8 @@ class ServicioImportacion:
                 contactos.append(dict(cliente_id=cliente.id, tipo="emergencia",
                                       valor=c.emergencia_telefono,
                                       nombre_contacto=c.emergencia_nombre[:120], principal=True))
-            if c.fecha_fin and plan is not None:
+            if c.fecha_fin:
+                plan = plan or self._plan(sesion)
                 membresias.append(dict(
                     cliente_id=cliente.id, plan_id=plan.id, fecha_inicio=c.fecha_inicio,
                     fecha_fin=c.fecha_fin, precio_pactado=0, estado="activa",
@@ -345,6 +391,51 @@ class ServicioImportacion:
                 ))
                 r.membresias += 1
                 r.vigentes += c.fecha_fin >= hoy
+
+        if ya_estaban:
+            # Los avisos de lectura de esos clientes (sin documento, sexo desconocido...)
+            # ya salieron la primera vez y se corrigen en el sistema nuevo: no se repiten.
+            codigos = {c.codigo for c, _ in ya_estaban}
+            antes = len(r.problemas)
+            r.problemas = [p for p in r.problemas
+                           if not (p.tabla == t and p.referencia in codigos)]
+            r.avisos_repetidos = antes - len(r.problemas)
+            fin_nuevo = dict(sesion.execute(
+                select(Membresia.cliente_id, func.max(Membresia.fecha_fin))
+                .where(Membresia.estado != "anulada").group_by(Membresia.cliente_id)).all())
+            telefono_nuevo = dict(sesion.execute(
+                select(Contacto.cliente_id, Contacto.valor)
+                .where(Contacto.tipo == "telefono", Contacto.principal.is_(True))).all())
+            for c, cliente in ya_estaban:
+                r.clientes_existentes += 1
+                fin = fin_nuevo.get(cliente.id)
+                if c.fecha_fin and (fin is None or c.fecha_fin > fin):
+                    # Pagó en el programa anterior: se extiende la vigencia, nunca se acorta.
+                    inicio = c.fecha_inicio or c.fecha_fin
+                    if fin is not None:
+                        inicio = max(inicio, fin + timedelta(days=1))
+                    plan = plan or self._plan(sesion)
+                    membresias.append(dict(
+                        cliente_id=cliente.id, plan_id=plan.id,
+                        fecha_inicio=min(inicio, c.fecha_fin), fecha_fin=c.fecha_fin,
+                        precio_pactado=0, estado="activa", creado_por=actual.id, creado_en=ahora,
+                    ))
+                    r.vigencias_extendidas += 1
+                    fin = c.fecha_fin
+                if (cliente.estado == "inactivo" and c.activo and fin is not None
+                        and fin >= hoy):
+                    # Pagó en el programa anterior y está al día: se activa (decisión del
+                    # dueño, 16/12/2026), como al renovar en Recepción.
+                    cliente.estado = "activo"
+                    cliente.actualizado_en = ahora
+                    auditoria.registrar(
+                        sesion, "cliente_activado", "clientes", usuario_id=actual.id,
+                        entidad_id=cliente.id,
+                        detalle={"codigo": cliente.codigo, "origen": "programa anterior"},
+                        momento=ahora,
+                    )
+                    r.clientes_activados += 1
+                self._anotar_diferencias(c, cliente, telefono_nuevo.get(cliente.id), r)
         if contactos:
             sesion.execute(insert(Contacto), contactos)
         if membresias:
@@ -357,15 +448,42 @@ class ServicioImportacion:
         if maximo:
             sesion.merge(Config(clave=CLAVE_CONSECUTIVO,
                                 valor=str(max(actual_consecutivo, int(maximo) + 1))))
-        return {c.codigo: cliente.id for c, cliente in nuevos}
+        return ids
+
+    @staticmethod
+    def _anotar_diferencias(c: pa.ClienteAntiguo, cliente: Cliente, telefono: str | None,
+                            r: ResultadoImportacion) -> None:
+        """Anota (sin cambiar nada) lo que difiere entre los dos programas."""
+        accion = "No se cambia en el sistema nuevo; revíselo si hace falta."
+
+        def anotar(texto: str) -> None:
+            r.diferencias += 1
+            r.problemas.append(pa.Problema(pa.TABLA_CLIENTES, c.fila, c.codigo, texto, accion))
+
+        anterior = f"{c.nombres} {c.apellidos}"
+        nuevo = f"{cliente.nombres} {cliente.apellidos}"
+        if comparacion.nombre_normalizado(anterior) != comparacion.nombre_normalizado(nuevo):
+            anotar(f"Nombre distinto: programa anterior «{anterior.strip()}», "
+                   f"sistema nuevo «{nuevo.strip()}».")
+        if c.telefono and c.telefono != (telefono or ""):
+            anotar(f"Teléfono distinto: programa anterior {c.telefono}, "
+                   f"sistema nuevo {telefono or 'sin teléfono'}.")
+        estado = "activo" if c.activo else "inactivo"
+        if estado != cliente.estado:
+            anotar(f"Estado distinto: en el programa anterior está {estado}, "
+                   f"en el sistema nuevo {cliente.estado}.")
 
     @staticmethod
     def _cargar_asistencias(sesion: Session, actual: UsuarioActual, datos: pa.DatosAntiguos,
                             ids: dict[str, int], r: ResultadoImportacion) -> None:
+        # Un día que ya tiene un registro del cliente (de una importación anterior o de
+        # Recepción) no se vuelve a sumar.
+        ya = set(sesion.execute(select(Asistencia.cliente_id, Asistencia.fecha)).all())
         filas = [
             dict(cliente_id=ids[a.codigo], fecha_hora=_utc(a.fecha, a.hora), fecha=a.fecha,
                  resultado="permitido", usuario_id=actual.id, eliminada=False)
-            for a in datos.asistencias if a.codigo in ids
+            for a in datos.asistencias
+            if a.codigo in ids and (ids[a.codigo], a.fecha) not in ya
         ]
         if filas:
             sesion.execute(insert(Asistencia), filas)
@@ -379,10 +497,12 @@ class ServicioImportacion:
         for casillero in sesion.scalars(select(Casillero)):
             sin_ceros = casillero.numero.lstrip("0")
             existentes[int(sin_ceros) if sin_ceros.isdigit() else casillero.numero] = casillero
-        ocupados = set(sesion.scalars(select(CasilleroAsignacion.casillero_id).where(
+        activas = list(sesion.scalars(select(CasilleroAsignacion).where(
             CasilleroAsignacion.fecha_liberacion.is_(None))))
-        con_casillero = set(sesion.scalars(select(CasilleroAsignacion.cliente_id).where(
-            CasilleroAsignacion.fecha_liberacion.is_(None))))
+        ocupados = {a.casillero_id: a.cliente_id for a in activas}
+        numero_de = {cas.id: cas.numero for cas in existentes.values()}
+        codigo_de = dict(sesion.execute(select(Cliente.id, Cliente.codigo)).all())
+        del_cliente = {a.cliente_id: a for a in activas}
         for c in datos.casilleros:
             casillero = existentes.get(int(c.numero))
             if casillero is None:
@@ -390,16 +510,34 @@ class ServicioImportacion:
                 sesion.add(casillero)
                 sesion.flush()
                 existentes[int(c.numero)] = casillero
+                numero_de[casillero.id] = casillero.numero
                 r.casilleros_creados += 1
             if not c.codigo_cliente:
                 continue
             cliente_id = ids.get(c.codigo_cliente)
             if cliente_id is None:
                 continue  # el cliente no se importó (ya está anotado en sus problemas)
-            if casillero.id in ocupados or cliente_id in con_casillero:
+            propia = del_cliente.get(cliente_id)
+            if propia is not None and propia.casillero_id == casillero.id:
+                # Ya lo tiene en el sistema nuevo: solo se extiende si pagó más allá.
+                if c.fecha_fin and (propia.fecha_vencimiento is None
+                                    or c.fecha_fin > propia.fecha_vencimiento):
+                    propia.fecha_vencimiento = c.fecha_fin
+                    r.casilleros_extendidos += 1
+                continue
+            if propia is not None:
                 r.problemas.append(pa.Problema(
-                    t, c.fila, c.numero, "El casillero o el cliente ya tienen una asignación "
-                    "en el sistema nuevo.", "No se asigna."))
+                    t, c.fila, c.numero,
+                    f"En el programa anterior es del cliente {c.codigo_cliente}, pero en el "
+                    f"sistema nuevo ese cliente ya tiene el casillero "
+                    f"{numero_de.get(propia.casillero_id, '?')}.", "No se cambia."))
+                continue
+            if casillero.id in ocupados:
+                r.problemas.append(pa.Problema(
+                    t, c.fila, c.numero,
+                    f"En el programa anterior es del cliente {c.codigo_cliente}, pero en el "
+                    f"sistema nuevo lo tiene el cliente "
+                    f"{codigo_de.get(ocupados[casillero.id], '?')}.", "No se cambia."))
                 continue
             if casillero.estado == "mantenimiento":
                 r.problemas.append(pa.Problema(
@@ -407,37 +545,46 @@ class ServicioImportacion:
                     "No se asigna."))
                 continue
             asignado = _utc(c.fecha_inicio, 0) if c.fecha_inicio else ahora
-            sesion.add(CasilleroAsignacion(
+            asignacion = CasilleroAsignacion(
                 casillero_id=casillero.id, cliente_id=cliente_id, fecha_asignacion=asignado,
                 fecha_vencimiento=c.fecha_fin, asignado_por=actual.id,
-            ))
+            )
+            sesion.add(asignacion)
             casillero.estado = "ocupado"
-            ocupados.add(casillero.id)
-            con_casillero.add(cliente_id)
+            ocupados[casillero.id] = cliente_id
+            del_cliente[cliente_id] = asignacion
             r.casilleros_ocupados += 1
         sesion.flush()
 
     @staticmethod
     def _cargar_invitados(sesion: Session, actual: UsuarioActual, datos: pa.DatosAntiguos,
                           r: ResultadoImportacion, ahora: datetime) -> None:
-        t = pa.TABLA_INVITADOS
-        existentes = set(sesion.scalars(select(Invitado.documento)))
+        existentes = dict(sesion.execute(select(Invitado.documento, Invitado.id)).all())
+        ya = set(sesion.execute(
+            select(InvitadoAsistencia.invitado_id, InvitadoAsistencia.fecha)).all())
         nuevos: list[tuple[pa.InvitadoAntiguo, Invitado, list[date]]] = []
+        visitas = []
         for i in datos.invitados:
-            if i.documento in existentes:
-                r.problemas.append(pa.Problema(
-                    t, i.fila, i.documento, "El invitado ya existe en el sistema nuevo.",
-                    "No se importa."))
-                continue
-            existentes.add(i.documento)
             fechas = sorted({d for d in (i.primera, i.ultima) if d})
+            invitado_id = existentes.get(i.documento)
+            if invitado_id is not None:
+                # Ya estaba: solo se suman las fechas de visita que falten.
+                for d in fechas:
+                    if (invitado_id, d) not in ya:
+                        ya.add((invitado_id, d))
+                        visitas.append(dict(invitado_id=invitado_id,
+                                            fecha_hora=_utc(d, HORA_VISITA_INVITADO), fecha=d,
+                                            usuario_id=actual.id, eliminada=False))
+                        r.visitas_invitados += 1
+                continue
             invitado = Invitado(nombre=i.nombre[:160], documento=i.documento[:20],
                                 creado_en=ahora, creado_por=actual.id,
                                 visitas_anteriores=max(0, i.visitas - len(fechas)))
+            existentes[i.documento] = -1  # documento repetido en el archivo: solo el primero
             nuevos.append((i, invitado, fechas))
         sesion.add_all(inv for _, inv, _ in nuevos)
         sesion.flush()
-        visitas = [
+        visitas += [
             dict(invitado_id=inv.id, fecha_hora=_utc(d, HORA_VISITA_INVITADO), fecha=d,
                  usuario_id=actual.id, eliminada=False)
             for _, inv, fechas in nuevos for d in fechas
@@ -445,7 +592,7 @@ class ServicioImportacion:
         if visitas:
             sesion.execute(insert(InvitadoAsistencia), visitas)
         r.invitados = len(nuevos)
-        r.visitas_invitados = sum(max(i.visitas, len(f)) for i, _, f in nuevos)
+        r.visitas_invitados += sum(max(i.visitas, len(f)) for i, _, f in nuevos)
 
     # --- informe ----------------------------------------------------------------
     def _informe(self, trabajo: Path, r: ResultadoImportacion, carpeta: Path | str,

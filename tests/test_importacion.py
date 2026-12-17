@@ -247,11 +247,19 @@ def test_importar_de_verdad(servicios, admin, fabrica, db3):
     # Los clientes nuevos siguen después del código más alto.
     assert servicios.clientes.codigo_sugerido(admin) == "000246"
     assert servicios.importacion.ya_importado(admin) is not None
-    with pytest.raises(ErrorValidacion, match="ya se importaron"):
-        servicios.importacion.importar(admin, db3, guardar=True)
-    # La prueba sí se puede repetir, y avisa que todo ya existe.
-    r2 = servicios.importacion.importar(admin, db3)
-    assert r2.clientes == 0 and any("ya existe" in p.descripcion for p in r2.problemas)
+    # Repetir con la misma carpeta no agrega ni cambia nada.
+    r2 = servicios.importacion.importar(admin, db3, guardar=True)
+    assert r2.actualizacion and r2.clientes == 0 and r2.clientes_existentes == 4
+    assert (r2.asistencias, r2.vigencias_extendidas, r2.casilleros_ocupados) == (0, 0, 0)
+    assert (r2.invitados, r2.visitas_invitados, r2.diferencias) == (0, 0, 0)
+    assert contar(fabrica, Asistencia) == 2 and contar(fabrica, Membresia) == 4
+    # Los avisos de lectura de los clientes que ya estaban no se repiten.
+    assert r.problemas and any(p.tabla == "ENCLIE.DBF" for p in r.problemas)
+    assert r2.avisos_repetidos > 0
+    assert not any(p.tabla == "ENCLIE.DBF" and p.referencia in {"000001", "000003", "000245"}
+                   for p in r2.problemas)
+    # El casillero 4 del cliente 1 se explica con el número que ya tiene.
+    assert any("ya tiene el casillero 002" in p.descripcion for p in r2.problemas)
 
 
 def test_sin_copia_de_seguridad_no_importa(servicios, admin, fabrica, db3):
@@ -272,13 +280,119 @@ def test_no_pisa_clientes_ni_casilleros_existentes(servicios, admin, fabrica, se
     sesion.commit()
     con_copias(servicios, admin)
     r = servicios.importacion.importar(admin, db3, guardar=True)
-    assert r.clientes == 3
-    assert any("ya existe en el sistema nuevo" in p.descripcion for p in r.problemas)
+    # El cliente 1 ya estaba (mismo documento): no se crea otra vez, pero se le suman
+    # su vigencia, sus asistencias y su casillero; su nombre distinto solo se anota.
+    assert r.clientes == 3 and r.clientes_existentes == 1 and r.vigencias_extendidas == 1
+    assert any("Nombre distinto" in p.descripcion for p in r.problemas)
     with fabrica() as s:
         # El casillero «2» que ya existía se reutiliza (no se crea «002»).
         assert s.scalar(select(func.count()).where(Casillero.numero == "002")) == 0
-        # El cliente 1 no se importó, así que su casillero queda libre.
-        assert s.scalar(select(func.count()).select_from(CasilleroAsignacion)) == 1
+        assert s.scalar(select(func.count()).select_from(CasilleroAsignacion)) == 2
+        cliente = s.scalar(select(Cliente).where(Cliente.codigo == "000001"))
+        assert cliente.nombres != "Ana Maria"  # no se cambió
+
+
+def test_codigo_de_otra_persona_no_se_toca(servicios, admin, fabrica, sesion, db3):
+    nuevo_cliente(sesion, 1, documento="5555555")
+    sesion.commit()
+    con_copias(servicios, admin)
+    r = servicios.importacion.importar(admin, db3, guardar=True)
+    assert r.clientes == 3 and r.clientes_existentes == 0
+    assert any("ya es de otra persona" in p.descripcion for p in r.problemas)
+    with fabrica() as s:
+        cliente = s.scalar(select(Cliente).where(Cliente.codigo == "000001"))
+        assert s.scalar(select(func.count()).where(Membresia.cliente_id == cliente.id)) == 0
+        assert s.scalar(select(func.count()).where(Asistencia.cliente_id == cliente.id)) == 0
+
+
+def test_actualizar_suma_solo_lo_nuevo(servicios, admin, fabrica, db3):
+    con_copias(servicios, admin)
+    servicios.importacion.importar(admin, db3, guardar=True)
+    ana = servicios.clientes.buscar_rapido(admin, "000001")[0]
+    # En el sistema nuevo cambian el teléfono de Ana; Marta está vencida y la inactivan.
+    datos = servicios.clientes.obtener_ficha(admin, ana.id).a_datos()
+    datos.telefonos = ["3009998877"]
+    servicios.clientes.modificar(admin, ana.id, datos)
+    marta = servicios.clientes.buscar_rapido(admin, "000245")[0]
+    with fabrica() as s:
+        s.get(Cliente, marta.id).estado = "inactivo"
+        s.commit()
+
+    # En el programa anterior: Ana pagó otro mes y su casillero, vino otro día, hay un
+    # cliente nuevo con casillero libre y un invitado volvió.
+    escribir_dbf(db3 / "ENCLIE.DBF", CAMPOS_CLIENTES, [
+        dict(IDCLIE=1, CLIENTE="PEREZ GOMEZ*ANA MARIA", CC="1053000001", SEX="M", ACT="T",
+             TELRES="312 555 0001", FCHAINI="20261216", FCHAFIN="20270115"),
+        dict(IDCLIE=2, CLIENTE="LOPEZ*JUAN", CC="1053000001", SEX="H", ACT="F",
+             FCHAINI="20200101", FCHAFIN="20200130"),
+        dict(IDCLIE=245, CLIENTE="RUIZ*MARTA", CC="10'289.575", SEX="M", ACT="T",
+             FCHAINI="20261121", FCHAFIN="20261220"),  # Marta pagó allá
+        dict(IDCLIE=300, CLIENTE="NUEVA*SOFIA", CC="1053000300", SEX="M", ACT="T",
+             FCHAINI="20261201", FCHAFIN="20261231"),
+    ])
+    escribir_dbf(db3 / "ENPAGO.DBF", [
+        ("IDCLIE", "N", 4), ("SERV", "C", 20), ("FCHAPAGO", "D", 8), ("FCHAINI", "D", 8),
+        ("FCHAFIN", "D", 8), ("PAGO", "N", 6),
+    ], [])
+    escribir_dbf(db3 / "ENASIS.DBF", [("IDCLIE", "N", 4), ("FCHASIS", "D", 8),
+                                      ("HORA", "C", 1)], [
+        dict(IDCLIE=1, FCHASIS="20261120", HORA="M"),  # ya estaba
+        dict(IDCLIE=1, FCHASIS="20261125", HORA="T"),
+        dict(IDCLIE=300, FCHASIS="20261125", HORA="M"),
+    ])
+    escribir_dbf(db3 / "ENCASI.DBF", [
+        ("NUMCAS", "N", 4), ("SEX", "C", 1), ("IDCLIE", "N", 4), ("FCHAINI", "D", 8),
+        ("FCHAFIN", "D", 8), ("DISP", "L", 1),
+    ], [
+        dict(NUMCAS=2, SEX="M", IDCLIE=1, FCHAINI="20261110", FCHAFIN="20270110", DISP="F"),
+        dict(NUMCAS=4, SEX="M", IDCLIE=300, FCHAINI="20261201", FCHAFIN="20261231", DISP="F"),
+    ])
+    escribir_dbf(db3 / "ENHUES.DBF", [
+        ("IDHUES", "N", 10), ("HUESPED", "C", 30), ("CLASE", "C", 1), ("VISITAS", "N", 2),
+        ("FCHA1AVIS", "D", 8), ("FCHAULVIS", "D", 8),
+    ], [
+        dict(IDHUES=1020304, HUESPED="DIAZ*PEDRO", CLASE="P", VISITAS=6,
+             FCHA1AVIS="20250101", FCHAULVIS="20261124"),
+    ])
+
+    prueba = servicios.importacion.importar(admin, db3)
+    assert prueba.actualizacion and prueba.clientes == 1
+    assert contar(fabrica, Cliente) == 4  # la prueba no guarda
+
+    r = servicios.importacion.importar(admin, db3, guardar=True)
+    assert r.ruta_backup and r.ruta_backup.exists()
+    assert (r.clientes, r.clientes_existentes) == (1, 3)
+    assert (r.vigencias_extendidas, r.asistencias) == (2, 2)
+    assert r.clientes_activados == 1  # Marta: pagó allá y estaba inactiva aquí
+    assert (r.casilleros_ocupados, r.casilleros_extendidos) == (1, 1)
+    assert r.visitas_invitados == 1 and r.invitados == 0
+    assert r.diferencias == 1  # el teléfono; no se cambia
+    assert any("Teléfono distinto" in p.descripcion for p in r.problemas)
+
+    ficha = servicios.clientes.obtener_ficha(admin, ana.id)
+    assert ficha.fecha_fin == date(2027, 1, 15) and ficha.telefonos == ["3009998877"]
+    ficha_marta = servicios.clientes.obtener_ficha(admin, marta.id)
+    assert ficha_marta.estado == "activo" and ficha_marta.vigencia == Vigencia.VIGENTE
+    assert len(ficha.asistencias) == 3 and ficha.casillero == "002"
+    sofia = servicios.clientes.obtener_ficha(
+        admin, servicios.clientes.buscar_rapido(admin, "000300")[0].id)
+    assert sofia.casillero == "004" and sofia.fecha_fin == date(2026, 12, 31)
+    with fabrica() as s:
+        vence = s.scalar(select(CasilleroAsignacion.fecha_vencimiento).join(Casillero).where(
+            Casillero.numero == "002", CasilleroAsignacion.fecha_liberacion.is_(None)))
+        assert vence == date(2027, 1, 10)
+        # La vigencia nueva empieza después de la que ya tenía (no se pisan).
+        inicio = s.scalar(select(Membresia.fecha_inicio).where(
+            Membresia.cliente_id == ana.id, Membresia.fecha_fin == date(2027, 1, 15)))
+        assert inicio == date(2026, 12, 16)
+        assert s.scalar(select(func.count()).where(
+            Auditoria.accion == "actualizacion_programa_anterior")) == 1
+    assert len(servicios.invitados.por_documento(admin, "1020304").visitas) == 3
+
+    # Si el programa anterior trae un vencimiento más corto, no se acorta.
+    otra = servicios.importacion.importar(admin, db3, guardar=True)
+    assert (otra.clientes, otra.vigencias_extendidas, otra.asistencias) == (0, 0, 0)
+    assert servicios.clientes.obtener_ficha(admin, ana.id).fecha_fin == date(2027, 1, 15)
 
 
 # --- clientes «Sin documento» ------------------------------------------------------

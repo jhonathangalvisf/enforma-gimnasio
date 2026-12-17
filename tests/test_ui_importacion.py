@@ -40,9 +40,12 @@ def test_pestana_probar_e_importar(qapp, servicios, admin, db3, monkeypatch):  #
     servicios.backups.configurar_clave(admin, CLAVE_COPIAS, CLAVE_COPIAS)
     monkeypatch.setattr(ui_importacion, "confirmar", lambda *a: True)
     pestana.importar()
-    assert "Importación guardada" in pestana.resumen.toPlainText()
-    assert not pestana.boton_importar.isEnabled()
-    assert "ya se importaron" in pestana.estado.text()
+    assert "Datos guardados" in pestana.resumen.toPlainText()
+    assert pestana.boton_importar.text() == "Actualizar datos"
+    assert pestana.boton_importar.isEnabled()  # se puede repetir
+    assert "Última actualización" in pestana.estado.text()
+    pestana.importar()
+    assert "Clientes nuevos: 0" in pestana.resumen.toPlainText()
 
     # Fase 12: comparar con el programa anterior (se puede repetir; no guarda nada).
     pestana.comparar()
