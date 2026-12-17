@@ -1,6 +1,6 @@
 # Progreso
 
-## Vencimiento editable al renovar ✅ (17/12/2026, versión 1.1.11)
+## Vencimiento editable al renovar ✅ (17/12/2026, versión 1.1.14)
 
 ### Qué pidió el dueño
 - Al renovar (o registrar) una membresía, poder cambiar a mano también la fecha de **vencimiento**, que por defecto sigue saliendo de la fecha de inicio y el plan.
