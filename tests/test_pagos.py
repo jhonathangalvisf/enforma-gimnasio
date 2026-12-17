@@ -223,6 +223,39 @@ def test_primera_membresia_inicia_hoy(servicios, recepcion, mensual, cliente):
     assert ficha.saldo_pendiente == 0
 
 
+def test_vencimiento_cambiado_a_mano(servicios, recepcion, mensual, cliente, fabrica):
+    """17/12/2026: al renovar se puede poner otra fecha de vencimiento; queda en auditoría."""
+    m = servicios.pagos.registrar_membresia(
+        recepcion, cliente, mensual.id, fecha_fin=date(2026, 12, 31), pago=PAGO)
+    assert (m.fecha_inicio, m.fecha_fin) == (HOY, date(2026, 12, 31))
+    assert servicios.clientes.obtener_ficha(recepcion, cliente).fecha_fin == date(2026, 12, 31)
+    detalle = auditorias(fabrica, "membresia_registrada")[0]
+    assert detalle["fin"] == "31/12/2026" and detalle["fin_cambiado_a_mano"] is True
+    assert detalle["fin_calculado"] == "25/12/2026"
+    # La siguiente renovación parte del vencimiento cambiado.
+    assert servicios.pagos.proponer_membresia(recepcion, cliente).fecha_inicio == date(2027, 1, 1)
+
+
+def test_vencimiento_igual_al_calculado_no_se_marca(servicios, recepcion, mensual, cliente,
+                                                    fabrica):
+    servicios.pagos.registrar_membresia(
+        recepcion, cliente, mensual.id, fecha_fin=date(2026, 12, 25), pago=PAGO)
+    assert "fin_cambiado_a_mano" not in auditorias(fabrica, "membresia_registrada")[0]
+
+
+def test_vencimiento_a_mano_se_valida(servicios, recepcion, mensual, cliente):
+    with pytest.raises(ErrorValidacion, match="anterior a la fecha de inicio"):
+        servicios.pagos.registrar_membresia(
+            recepcion, cliente, mensual.id, fecha_fin=HOY - timedelta(days=1), pago=PAGO)
+    with pytest.raises(ErrorValidacion, match="no puede pasar"):
+        servicios.pagos.registrar_membresia(
+            recepcion, cliente, mensual.id, fecha_fin=date(2028, 1, 1), pago=PAGO)
+    # Un vencimiento más corto que el del plan también se puede (p. ej. el mismo día).
+    m = servicios.pagos.registrar_membresia(
+        recepcion, cliente, mensual.id, fecha_fin=HOY, pago=PAGO)
+    assert m.fecha_fin == HOY
+
+
 def test_renovacion_anticipada_inicia_al_dia_siguiente(servicios, recepcion, mensual, cliente):
     primera = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
     propuesta = servicios.pagos.proponer_membresia(recepcion, cliente)

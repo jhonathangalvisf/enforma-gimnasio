@@ -644,7 +644,7 @@ class ServicioCasilleros:
     def mensualidad_con_casillero(
         self, actual: UsuarioActual, cliente_id: int, plan_id: int, *,
         pago: DatosPago, casillero: CasilleroEnRecibo, fecha_inicio: date | None = None,
-        precio_pactado: int | None = None, motivo_descuento: str = "",
+        fecha_fin: date | None = None, precio_pactado: int | None = None, motivo_descuento: str = "",
         autorizacion: Autorizacion | None = None,
     ) -> MensualidadConCasillero:
         """Mensualidad y casillero pagados juntos: un solo recibo con un solo número.
@@ -668,8 +668,8 @@ class ServicioCasilleros:
             usuario_vigente(sesion, actual)
             membresia = self._pagos.membresia_en_sesion(
                 sesion, actual, cliente_id, plan_id, fecha_inicio=fecha_inicio,
-                precio_pactado=precio_pactado, motivo_descuento=motivo_descuento, pago=pago,
-                ahora=ahora,
+                fecha_fin=fecha_fin, precio_pactado=precio_pactado,
+                motivo_descuento=motivo_descuento, pago=pago, ahora=ahora,
             )
             numero = membresia.pago.consecutivo
             if casillero.asignacion_id is not None:

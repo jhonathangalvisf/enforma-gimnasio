@@ -55,6 +55,8 @@ MONTO_MAXIMO = 99_999_999
 # pagó tarde); más atrás solo el administrador.
 DIAS_ATRAS_RECEPCION = 30
 DIAS_ADELANTE_MAXIMO = 90
+# Vencimiento cambiado a mano al renovar: hasta un año después del que da el plan.
+DIAS_FIN_EXTRA_MAXIMO = 366
 
 
 DIAS_POR_MES = 30
@@ -408,6 +410,7 @@ class ServicioPagos:
         plan_id: int,
         *,
         fecha_inicio: date | None = None,
+        fecha_fin: date | None = None,
         precio_pactado: int | None = None,
         motivo_descuento: str = "",
         pago: DatosPago | None = None,
@@ -423,8 +426,8 @@ class ServicioPagos:
             usuario_vigente(sesion, actual)
             registrada = self.membresia_en_sesion(
                 sesion, actual, cliente_id, plan_id, fecha_inicio=fecha_inicio,
-                precio_pactado=precio_pactado, motivo_descuento=motivo_descuento, pago=pago,
-                ahora=ahora,
+                fecha_fin=fecha_fin, precio_pactado=precio_pactado,
+                motivo_descuento=motivo_descuento, pago=pago, ahora=ahora,
             )
             registrar_uso(sesion, actual, admin, "membresía", ahora, membresia=registrada.id,
                           recibo=registrada.pago.recibo if registrada.pago else None)
@@ -435,10 +438,14 @@ class ServicioPagos:
     def membresia_en_sesion(
         self, sesion: Session, actual: UsuarioActual, cliente_id: int, plan_id: int, *,
         fecha_inicio: date | None, precio_pactado: int | None, motivo_descuento: str,
-        pago: DatosPago | None, ahora: datetime,
+        pago: DatosPago | None, ahora: datetime, fecha_fin: date | None = None,
     ) -> MembresiaRegistrada:
         """Membresía (y su pago) dentro de una transacción abierta, sin confirmarla.
-        La usa también el cobro de mensualidad + casillero en un solo recibo."""
+        La usa también el cobro de mensualidad + casillero en un solo recibo.
+
+        `fecha_fin` es opcional: si no se da, se calcula con el plan desde la fecha de
+        inicio. Si se da (cambiada a mano al renovar), queda registrada en la auditoría
+        junto con la que se habría calculado."""
         exigir(actual, Permiso.REGISTRAR_PAGOS)
         if pago is not None:
             pago = _validar_pago(pago)
@@ -488,7 +495,19 @@ class ServicioPagos:
                 f"Solo el administrador puede registrar una membresía que inició hace más "
                 f"de {DIAS_ATRAS_RECEPCION} días."
             )
-        fecha_fin = calcular_fecha_fin(fecha_inicio, plan.duracion_dias)
+        fin_calculado = calcular_fecha_fin(fecha_inicio, plan.duracion_dias)
+        if fecha_fin is None:
+            fecha_fin = fin_calculado
+        if fecha_fin < fecha_inicio:
+            raise ErrorValidacion(
+                "La fecha de vencimiento no puede ser anterior a la fecha de inicio."
+            )
+        if fecha_fin > fin_calculado + timedelta(days=DIAS_FIN_EXTRA_MAXIMO):
+            raise ErrorValidacion(
+                f"La fecha de vencimiento no puede pasar del "
+                f"{formato_fecha(fin_calculado + timedelta(days=DIAS_FIN_EXTRA_MAXIMO))} "
+                f"(un año después del vencimiento normal del plan)."
+            )
         if politica == "dia_siguiente":
             cruce = sesion.scalars(
                 select(Membresia).where(
@@ -526,6 +545,8 @@ class ServicioPagos:
             "inicio": formato_fecha(fecha_inicio), "fin": formato_fecha(fecha_fin),
             "precio_pactado": precio_pactado,
         }
+        if fecha_fin != fin_calculado:
+            detalle.update(fin_cambiado_a_mano=True, fin_calculado=formato_fecha(fin_calculado))
         if motivo:
             detalle.update(precio_plan=plan.precio, motivo_descuento=motivo)
         auditoria.registrar(

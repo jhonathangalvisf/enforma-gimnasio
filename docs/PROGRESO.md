@@ -1,5 +1,22 @@
 # Progreso
 
+## Vencimiento editable al renovar ✅ (17/12/2026, versión 1.1.11)
+
+### Qué pidió el dueño
+- Al renovar (o registrar) una membresía, poder cambiar a mano también la fecha de **vencimiento**, que por defecto sigue saliendo de la fecha de inicio y el plan.
+
+### Qué se hizo
+- `ServicioPagos.registrar_membresia`, `membresia_en_sesion` y `ServicioCasilleros.mensualidad_con_casillero` reciben `fecha_fin` opcional. Sin ella se calcula como antes. Con ella: no puede ser antes del inicio ni más de 366 días después del vencimiento calculado (`DIAS_FIN_EXTRA_MAXIMO`). Si difiere del calculado, la auditoría `membresia_registrada` guarda `fin_cambiado_a_mano` y `fin_calculado`.
+- `DialogoMembresia`: «Vence» es ahora un campo de fecha (`campo_fin`) con la fecha calculada. Al cambiar inicio o plan se recalcula; si se cambia a mano aparece la nota «Cambiada a mano (según el plan vencería el …)» y el botón **Volver a la calculada**. Con «Pagar SOLO el casillero» se desactiva.
+- Ayuda de Pagos actualizada. Pruebas nuevas en `test_pagos.py` y `test_ui_pagos.py`.
+
+### Decisiones
+- Sin migración: la columna `fecha_fin` ya existía; solo cambia cómo se elige.
+- Cualquiera que pueda renovar puede cambiar el vencimiento, porque renovar ya pide la clave de administrador.
+
+### Pendientes
+- `tests/test_ui.py::test_pantalla_configuracion_guarda_y_lista` falla también en `main` (la auditoría que muestra depende de la fecha real); no tiene que ver con este cambio.
+
 ## Clientes que no han regresado y borrar pagos de un cliente ✅ (03/12/2026, versión 1.1.10)
 
 ### Qué pidió el dueño
