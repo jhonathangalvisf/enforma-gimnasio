@@ -10,6 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from gimnasio.db.engine import crear_fabrica_sesiones
+from gimnasio.formato import fecha as formato_fecha
 from gimnasio.modelos import Auditoria, Config, Membresia, Pago, Plan
 from gimnasio.servicios.clientes import DatosCliente, Vigencia
 from gimnasio.servicios.errores import ErrorPermiso, ErrorValidacion
@@ -439,10 +440,67 @@ def test_anular_pago_solo_admin_con_motivo(servicios, admin, recepcion, mensual,
         servicios.pagos.anular_pago(admin, m.pago.id, "Otra vez")
     ficha = servicios.clientes.obtener_ficha(admin, cliente)
     assert ficha.pagos[0].anulado and ficha.pagos[0].motivo_anulacion == "Se cobró dos veces"
-    assert ficha.saldo_pendiente == 120_000  # el pago anulado ya no cuenta
+    # La mensualidad quedó sin pagos: se anula también y no queda saldo pendiente.
+    assert ficha.saldo_pendiente == 0 and ficha.vigencia == Vigencia.SIN_MEMBRESIA
+    assert ficha.membresias[0].estado == "anulada"
     with fabrica() as s:
         assert s.scalar(select(Pago).where(Pago.id == m.pago.id)) is not None  # no se borra
     assert auditorias(fabrica, "pago_anulado")[0]["motivo"] == "Se cobró dos veces"
+
+
+def test_anular_pago_de_renovacion_vuelve_a_la_vigencia_anterior(
+        servicios, admin, recepcion, mensual, cliente, fabrica):
+    """Renovación cobrada por error: al anular su pago, la vigencia vuelve a la anterior
+    y no aparece un saldo pendiente."""
+    primera = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
+    renovacion = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
+    assert renovacion.fecha_inicio == primera.fecha_fin + timedelta(days=1)
+    assert servicios.clientes.obtener_ficha(admin, cliente).fecha_fin == \
+        renovacion.fecha_fin
+    anulado = servicios.pagos.anular_pago(admin, renovacion.pago.id, "Cliente equivocado")
+    assert anulado.membresia_anulada and anulado.vence_antes == renovacion.fecha_fin
+    assert anulado.vence_ahora == primera.fecha_fin
+    assert formato_fecha(primera.fecha_fin) in anulado.mensaje
+    ficha = servicios.clientes.obtener_ficha(admin, cliente)
+    assert ficha.fecha_fin == primera.fecha_fin
+    assert ficha.saldo_pendiente == 0
+    assert servicios.pagos.saldo_cliente(admin, cliente) == 0
+    estados = {m.id: m.estado for m in ficha.membresias}
+    assert estados == {primera.id: "activa", renovacion.id: "anulada"}
+    anulada = next(m for m in ficha.membresias if m.id == renovacion.id)
+    assert anulada.motivo_anulacion == "Pago R-000002 anulado: Cliente equivocado"
+    detalle = auditorias(fabrica, "membresia_anulada")[0]
+    assert detalle["por_pago_anulado"] == "R-000002"
+    assert detalle["vigencia_vuelve_a"] == formato_fecha(primera.fecha_fin)
+    # La renovación siguiente vuelve a proponer el día después de la vigencia anterior.
+    propuesta = servicios.pagos.proponer_membresia(recepcion, cliente)
+    assert propuesta.fecha_inicio == primera.fecha_fin + timedelta(days=1)
+    assert propuesta.saldo_pendiente == 0
+    # Se puede volver a cobrar la renovación sin choque de fechas.
+    otra = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
+    assert otra.fecha_inicio == renovacion.fecha_inicio
+
+
+def test_anular_pago_de_saldo_antiguo_no_anula_la_membresia(
+        servicios, admin, recepcion, mensual, cliente, fabrica):
+    """Si la membresía tiene otro pago válido (abonos de antes), solo se anula ese pago."""
+    m = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
+    dejar_saldo_antiguo(fabrica, m.pago.id, 60_000)
+    abono = servicios.pagos.registrar_pago(recepcion, cliente, DatosPago(60_000), membresia_id=m.id)
+    anulado = servicios.pagos.anular_pago(admin, abono.id, "Error")
+    assert not anulado.membresia_anulada and anulado.mensaje == ""
+    ficha = servicios.clientes.obtener_ficha(admin, cliente)
+    assert ficha.membresias[0].estado == "activa" and ficha.saldo_pendiente == 60_000
+
+
+def test_anular_pago_de_otro_concepto_no_toca_la_vigencia(
+        servicios, admin, recepcion, mensual, cliente):
+    m = servicios.pagos.registrar_membresia(recepcion, cliente, mensual.id, pago=PAGO)
+    otro = servicios.pagos.registrar_pago(recepcion, cliente, DatosPago(5_000), concepto="otro")
+    anulado = servicios.pagos.anular_pago(admin, otro.id, "Error")
+    assert not anulado.membresia_anulada
+    ficha = servicios.clientes.obtener_ficha(admin, cliente)
+    assert ficha.fecha_fin == m.fecha_fin and ficha.membresias[0].estado == "activa"
 
 
 def test_anular_membresia_anula_sus_pagos(servicios, admin, recepcion, mensual, cliente, fabrica):
@@ -522,7 +580,9 @@ def test_recibo_pdf(servicios, admin, recepcion, mensual, cliente, tmp_path, fab
     assert datos.gimnasio_nit == "900.123.456-7"
     assert "26/11/2026 al 25/12/2026" in datos.detalle
     ruta = servicios.pagos.generar_recibo(recepcion, m.pago.id)
-    assert ruta == tmp_path / "recibos" / "R-000001.pdf"
+    # Va a la carpeta temporal: no queda una copia permanente en la carpeta de datos.
+    assert ruta.name == "R-000001.pdf" and ruta.parent.name == "recibos"
+    assert tmp_path not in ruta.parents
     assert ruta.read_bytes().startswith(b"%PDF")
     # Pagar después el saldo antiguo no cambia el saldo que muestra el primer recibo.
     abono = servicios.pagos.registrar_pago(recepcion, cliente, DatosPago(70_000), membresia_id=m.id)

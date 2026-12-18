@@ -1,5 +1,32 @@
 # Progreso
 
+## Anular el pago de una renovación devuelve la vigencia anterior ✅ (18/12/2026, versiones 1.1.15 y 1.1.16)
+
+### Qué reportó el dueño
+- Al anular el pago de una renovación mal hecha, el cliente quedaba con la vigencia nueva (como si hubiera pagado) y con un aviso de "saldo pendiente" por el valor del plan.
+
+### Qué se hizo
+- `ServicioPagos.anular_pago` ahora devuelve `PagoAnulado`. Si el pago es de una mensualidad y esta se queda sin pagos válidos, la mensualidad también se anula (motivo «Pago R-xxxxxx anulado: …», auditoría `membresia_anulada` con `por_pago_anulado` y `vigencia_vuelve_a`). Como la vigencia se calcula con la última membresía activa, vuelve sola a la anterior y desaparece el saldo falso.
+- Si el pago es de una renovación de casillero y el casillero sigue con el vencimiento de esa renovación, vuelve al vencimiento anterior (sacado de la auditoría `casillero_renovado` del mismo recibo) y queda auditado como `casillero_vencimiento_corregido`.
+- La ficha y la pantalla Pagos avisan al anular con qué fecha quedó el cliente (`comunes.informar`, aviso que no bloquea).
+- Ayuda de Pagos actualizada. Pruebas nuevas en `test_pagos.py`, `test_mensualidad_casillero.py` y `test_ui_pagos.py`.
+
+- **Recibo sin guardar archivos (mismo PR):** al registrar un pago el recibo va directo a la impresora sin crear un PDF. Si la predeterminada de Windows es una impresora que guarda archivos («Microsoft Print to PDF», XPS, OneNote, Fax) ya no se usa, porque abría «Guardar resultado de impresión» y fallaba por permisos: solo se avisa que no se imprimió y que el pago quedó guardado. «Ver recibo» crea el PDF en la carpeta temporal de Windows, no en la carpeta de datos.
+- **Fecha de hoy con el programa abierto varios días (mismo PR):** las pantallas se crean una vez al iniciar sesión, así que sus campos de fecha se quedaban en el día en que se abrió el programa (p. ej. el cierre de caja de Recepción seguía en el día anterior). La ventana principal revisa cada minuto y al cambiar de módulo si cambió el día; si cambió, los campos de fecha que mostraban «hoy» pasan al nuevo día (los que el usuario cambió a otra fecha se quedan) y se refresca la lista de Recepción (`comunes.actualizar_fechas_de_hoy`).
+- **Renovar dentro de Clientes sin volver a pedir la clave (mismo PR, pedido del 18/12):** si el módulo de Clientes ya se abrió con la clave, «Renovar membresía» (lista o ficha abierta desde ahí) no la pide otra vez. `ServicioAutorizaciones.derivar` saca una autorización de pago de un solo uso de la del módulo (solo esa combinación, `DERIVABLES`). En Recepción, Asistencia y la ficha abierta desde Recepción se sigue pidiendo cada vez. Al salir del módulo la autorización se olvida.
+- **Códigos ausentes primero (mismo PR, pedido del 18/12):** al inscribir se sugiere el menor código que nadie tiene entre 1 y el parámetro «codigos_ausentes_hasta» (por defecto 9833, el dueño lo pidió así; 0 = apagado). Dar un código ausente no mueve el consecutivo; cuando no falta ninguno sigue el consecutivo de siempre. Sin migración (es un parámetro de `config`).
+- **Fecha al volver a abrir Enforma:** abrirlo otra vez estando abierto solo trae al frente la ventana existente (instancia única), por eso seguía mostrando el día anterior. La revisión del cambio de día también se hace al activar la ventana.
+- (1.1.16) Borrar pagos → De un cliente: la lista de pagos tiene altura mínima de 6 filas (en el PC del dueño quedaba de una fila).
+- Revisado: Borrar pagos → Hasta una fecha nunca borra la última membresía de cada cliente, así la vigencia no cambia; se reforzó la prueba.
+
+### Decisiones
+- Si la membresía tiene otro pago válido (saldos de cuando se recibían abonos), solo se anula ese pago y la membresía sigue.
+- El pago de un casillero recién asignado no cambia la fecha del casillero (no hay una anterior); se corrige o libera a mano.
+- Sin migración.
+
+### Pendientes
+- Ninguno.
+
 ## Vencimiento editable al renovar ✅ (17/12/2026, versión 1.1.14)
 
 ### Qué pidió el dueño

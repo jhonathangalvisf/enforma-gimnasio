@@ -96,6 +96,12 @@ PARAMETROS: tuple[Parametro, ...] = (
               ayuda="Código que se sugiere al inscribir. Los códigos ya usados se saltan solos. "
                     "0 = continuar después del código más alto.",
               grupo="Clientes"),
+    Parametro("codigos_ausentes_hasta", "Usar primero los códigos ausentes hasta el", "entero",
+              9833, 0, 999_999,
+              ayuda="Antes de seguir con el consecutivo se sugieren los códigos que faltan "
+                    "(nadie los tiene) desde el 1 hasta este número, del menor al mayor. "
+                    "0 = no buscar códigos ausentes.",
+              grupo="Clientes"),
     Parametro("recibo_prefijo", "Prefijo de recibos", "texto", "R-", largo_maximo=10,
               grupo="Recibos"),
     Parametro("recibo_siguiente", "Siguiente número de recibo", "entero", 1, 1, 999_999_999,

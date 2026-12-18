@@ -116,6 +116,7 @@ def test_registrar_genera_codigo_y_normaliza(clientes, recepcion, fabrica):
     assert detalle == {"codigo": "000001"}  # sin copiar datos personales
 
 
+@pytest.mark.usefixtures("sin_codigos_ausentes")
 def test_codigo_sigue_al_mayor_existente(clientes, admin, sesion):
     from tests.conftest import nuevo_cliente
 

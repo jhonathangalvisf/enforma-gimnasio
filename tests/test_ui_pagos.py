@@ -221,3 +221,23 @@ def test_modulo_pagos_disponible(qapp, servicios, recepcion):
 
 def test_fecha_hoy_de_prueba(servicios):
     assert servicios.pagos.hoy() == date(2026, 11, 26)
+
+
+def test_ficha_anular_pago_de_renovacion_avisa_la_vigencia_anterior(qapp, servicios, admin,
+                                                                    recepcion, plan, cliente):
+    primera = servicios.pagos.registrar_membresia(recepcion, cliente, plan.id,
+                                                  pago=DatosPago(120_000))
+    servicios.pagos.registrar_membresia(recepcion, cliente, plan.id, pago=DatosPago(120_000))
+    f = DialogoFicha(servicios, admin, cliente)
+    f.pedir_motivo = lambda *a: "Renovación por error"
+    f.pestanas.setCurrentIndex(PESTANA_PAGOS)
+    f.tabla_pagos.selectRow(0)  # el más reciente: R-000002
+    assert f.tabla_pagos.item(0, 0).text() == "R-000002"
+    f.anular_pago()
+    assert f.ficha.fecha_fin == primera.fecha_fin and f.ficha.saldo_pendiente == 0
+    assert not hasattr(f, "etiqueta_saldo") or f.etiqueta_saldo.isHidden()
+    avisos = [w for w in QtWidgets.QApplication.topLevelWidgets()
+              if isinstance(w, QtWidgets.QMessageBox) and w.isVisible()]
+    assert avisos and primera.fecha_fin.strftime("%d/%m/%Y") in avisos[-1].text()
+    for w in avisos:
+        w.close()

@@ -189,10 +189,13 @@ def test_nunca_borra_la_ultima_membresia_ni_su_pago(servicios, admin, listo, fab
     # Un corte de ayer abarca todo, pero la última membresía de cada cliente se queda.
     vista = servicios.depuracion.vista_previa(admin, CLAVE_SEGURIDAD, HOY - timedelta(days=1))
     assert vista.pagos == 4 and vista.pagos_conservados == 2
+    antes = {cid: servicios.clientes.obtener_ficha(admin, cid) for cid in listo}
     servicios.depuracion.depurar(admin, CLAVE_SEGURIDAD, HOY - timedelta(days=1), "Limpieza")
     for cid in listo:
         ficha = servicios.clientes.obtener_ficha(admin, cid)
         assert ficha.vigencia != Vigencia.SIN_MEMBRESIA and len(ficha.membresias) == 1
+        # Se borra el historial, pero la fecha de vigencia sigue igual (no vuelve atrás).
+        assert (ficha.vigencia, ficha.fecha_fin) == (antes[cid].vigencia, antes[cid].fecha_fin)
         assert ficha.saldo_pendiente == 0 and len(ficha.pagos) == 1
 
 

@@ -155,6 +155,51 @@ def test_anular_un_renglon_deja_el_otro(servicios, recepcion, admin, plan, libre
     assert caja.total == 0 and caja.anulados_cantidad == 2
 
 
+def test_anular_pago_de_renovacion_de_casillero_vuelve_al_vencimiento_anterior(
+        servicios, recepcion, admin, plan, libres, fabrica):
+    c = cliente(servicios, admin)
+    nuevo = servicios.casilleros.solo_casillero(
+        recepcion, c.id, pago=DatosPago(20_000),
+        casillero=CasilleroEnRecibo(monto=20_000, casillero_id=libres["002"]))
+    renovado = servicios.casilleros.solo_casillero(
+        recepcion, c.id, pago=DatosPago(20_000),
+        casillero=CasilleroEnRecibo(monto=20_000, asignacion_id=nuevo.asignacion_id, dias=30))
+    assert renovado.vence > nuevo.vence
+    anulado = servicios.pagos.anular_pago(admin, renovado.pago.id, "Error de digitación")
+    assert anulado.casillero_restaurado and anulado.casillero_vence == nuevo.vence
+    assert not anulado.membresia_anulada
+    with fabrica() as s:
+        assert s.get(CasilleroAsignacion, nuevo.asignacion_id).fecha_vencimiento == nuevo.vence
+    # Anular el pago de la asignación nueva no cambia el vencimiento (no hay uno anterior).
+    otro = servicios.pagos.anular_pago(admin, nuevo.pago.id, "Error")
+    assert not otro.casillero_restaurado
+    with fabrica() as s:
+        assert s.get(CasilleroAsignacion, nuevo.asignacion_id).fecha_vencimiento == nuevo.vence
+
+
+def test_renovar_mensualidad_y_casillero_y_anular_ambos(servicios, recepcion, admin, plan,
+                                                        libres, fabrica):
+    """Renovación completa (mensualidad + casillero en un recibo) anulada renglón por renglón:
+    la vigencia y el casillero vuelven a sus fechas anteriores."""
+    c = cliente(servicios, admin)
+    primera = servicios.casilleros.mensualidad_con_casillero(
+        recepcion, c.id, plan.id, pago=DatosPago(120_000),
+        casillero=CasilleroEnRecibo(monto=20_000, casillero_id=libres["001"]))
+    segunda = servicios.casilleros.mensualidad_con_casillero(
+        recepcion, c.id, plan.id, pago=DatosPago(120_000),
+        casillero=CasilleroEnRecibo(monto=20_000, asignacion_id=primera.casillero.asignacion_id))
+    with fabrica() as s:
+        ids = {p.concepto: p.id for p in s.scalars(
+            select(Pago).where(Pago.consecutivo == 2))}
+    a = servicios.pagos.anular_pago(admin, ids["membresia"], "Se cobró dos veces")
+    assert a.membresia_anulada and a.vence_ahora == primera.membresia.fecha_fin
+    b = servicios.pagos.anular_pago(admin, ids["casillero"], "Se cobró dos veces")
+    assert b.casillero_restaurado and b.casillero_vence == primera.casillero.vence
+    ficha = servicios.clientes.obtener_ficha(admin, c.id)
+    assert ficha.fecha_fin == primera.membresia.fecha_fin and ficha.saldo_pendiente == 0
+    assert segunda.membresia.fecha_fin > primera.membresia.fecha_fin
+
+
 def test_solo_casillero_renueva_o_asigna_con_recibo_propio(servicios, recepcion, admin, plan,
                                                           libres, fabrica):
     """Pagar solo el casillero (sin mensualidad): recibo propio, la vigencia no cambia."""

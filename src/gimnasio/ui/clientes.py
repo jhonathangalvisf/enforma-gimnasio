@@ -543,8 +543,9 @@ class PantallaClientes(QWidget):
             return False
         from gimnasio.ui.pagos import renovar_con_clave
 
+        # El módulo ya se abrió con la clave: no se vuelve a pedir (pedido del 18/12/2026).
         if renovar_con_clave(self, self._servicios, self._actual, fila.id,
-                             fila.nombre_completo):
+                             fila.nombre_completo, autorizacion_clientes=self.autorizacion):
             self.recargar()
             return True
         return False
