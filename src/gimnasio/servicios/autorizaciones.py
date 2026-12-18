@@ -62,6 +62,12 @@ _REGLAS: dict[str, tuple[timedelta, int | None]] = {
 }
 
 
+# Autorizaciones que se pueden sacar de otra vigente sin volver a pedir la contraseña.
+# Pedido del dueño (18/12/2026): dentro del módulo de Clientes, ya abierto con la clave,
+# renovar no vuelve a pedirla.
+DERIVABLES = {PARA_PAGO: (PARA_MODULO_CLIENTES,)}
+
+
 class ErrorAutorizacion(ErrorPermiso):
     """Falta la autorización de un administrador (o ya se usó o venció)."""
 
@@ -116,6 +122,23 @@ class ServicioAutorizaciones:
             )
             sesion.commit()
         return autorizacion
+
+    def derivar(self, actual: UsuarioActual, origen: Autorizacion | None,
+                para: str) -> Autorizacion:
+        """Saca una autorización nueva `para` (con sus propias reglas de duración y usos)
+        de otra vigente del mismo usuario, sin volver a pedir la contraseña. Solo para las
+        combinaciones de DERIVABLES; queda a nombre del mismo administrador."""
+        ahora = self._reloj()
+        self._limpiar(ahora)
+        vigente = self._vigentes.get(origen.token) if origen else None
+        if (vigente is None or vigente.solicitante_id != actual.id
+                or vigente.autorizacion.para not in DERIVABLES.get(para, ())):
+            raise ErrorAutorizacion(
+                f"Para {DESCRIPCIONES[para]} se necesita la contraseña de un administrador.")
+        duracion, usos = _REGLAS[para]
+        nueva = Autorizacion(secrets.token_urlsafe(16), para, vigente.autorizacion.admin)
+        self._vigentes[nueva.token] = _Vigente(nueva, actual.id, ahora + duracion, usos)
+        return nueva
 
     def verificar(self, actual: UsuarioActual, autorizacion: Autorizacion | None,
                   *paras: str) -> UsuarioActual | None:

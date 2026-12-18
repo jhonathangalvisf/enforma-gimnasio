@@ -156,6 +156,9 @@ class DialogoFicha(QDialog):
         self._contenido: QWidget | None = None
         # La pestaña Pagos se ve solo tras la clave de un administrador (una vez por ficha).
         self.pagos_desbloqueados = False
+        # Autorización del módulo de Clientes cuando la ficha se abre desde ahí (ya con la
+        # clave): renovar no la vuelve a pedir. Desde Recepción queda en None.
+        self.autorizacion_clientes = None
         self.cargar()
 
     def cargar(self) -> None:
@@ -513,9 +516,10 @@ class DialogoFicha(QDialog):
             return
         from gimnasio.ui.pagos import renovar_con_clave
 
-        # Siempre con la clave de un administrador, pedida antes de abrir la ventana.
+        # Con la clave de un administrador, salvo si se abrió desde Clientes ya con la clave.
         if renovar_con_clave(self, self._servicios, self._actual, self._cliente_id,
-                             self.ficha.nombre_completo, abrir=self.abrir):
+                             self.ficha.nombre_completo, abrir=self.abrir,
+                             autorizacion_clientes=self.autorizacion_clientes):
             self._recargar_en(PESTANA_MEMBRESIAS)
 
     def registrar_abono(self) -> None:

@@ -472,15 +472,25 @@ def renovar_con_clave(padre: QWidget | None, servicios: Servicios, actual: Usuar
                       cliente_id: int, nombre_cliente: str = "",
                       abrir: Callable[[Path], None] | None = None,
                       autorizacion: Autorizacion | None = None,
-                      titulo: str = "Renovar membresía") -> bool:
+                      titulo: str = "Renovar membresía",
+                      autorizacion_clientes: Autorizacion | None = None) -> bool:
     """Renovar (o pagar la mensualidad) desde Recepción, la lista de Clientes o la ficha.
 
     Regla del dueño (02/12/2026): antes de abrir la ventana se pide **siempre** la clave
     de un administrador, también si quien trabaja es administrador. Esa misma clave
     sirve para el cobro (no se pide dos veces). Si ya viene una autorización (p. ej. la
-    de activar al cliente) no se vuelve a pedir. Devuelve True si quedó registrada."""
+    de activar al cliente) no se vuelve a pedir. Devuelve True si quedó registrada.
+
+    Pedido del dueño (18/12/2026): dentro del módulo de Clientes, ya abierto con la clave
+    (`autorizacion_clientes`), no se vuelve a pedir: se usa esa misma autorización."""
     propia = autorizacion is None
-    if propia:
+    if propia and autorizacion_clientes is not None:
+        try:
+            autorizacion = servicios.autorizaciones.derivar(
+                actual, autorizacion_clientes, PARA_PAGO)
+        except ErrorNegocio:
+            autorizacion = None  # el módulo se cerró o venció: se pide la clave
+    if autorizacion is None:
         ok, autorizacion = pedir_clave_siempre(padre, servicios, actual, PARA_PAGO)
         if not ok:
             return False

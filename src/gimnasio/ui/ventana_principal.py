@@ -407,6 +407,9 @@ class VentanaPrincipal(QMainWindow):
         except ErrorNegocio as e:
             mostrar_error(self, e)
             return
+        if (self.modulo_actual() == "clientes" and self.pantalla_clientes is not None
+                and self.pantalla_clientes.desbloqueado):
+            dialogo.autorizacion_clientes = self.pantalla_clientes.autorizacion
         self.ficha_abierta = dialogo
         dialogo.exec()
         self.ficha_abierta = None
