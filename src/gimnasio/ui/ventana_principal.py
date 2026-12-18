@@ -19,7 +19,9 @@ from gimnasio.servicios.sesion import ControlInactividad
 from gimnasio.servicios.errores import ErrorNegocio
 from gimnasio.ui.cliente_ficha import DialogoFicha
 from gimnasio.ui.clientes import DialogoElegirCliente, PantallaClientes
-from gimnasio.ui.comunes import PilaPantallas, ajustar_a_pantalla, boton, etiqueta, mostrar_error
+from gimnasio.ui.comunes import (
+    PilaPantallas, actualizar_fechas_de_hoy, ajustar_a_pantalla, boton, etiqueta, mostrar_error,
+)
 from gimnasio.ui.configuracion import PantallaConfiguracion
 from gimnasio.ui.dialogos import DialogoCambiarClave
 from gimnasio.ui.asistencia import PantallaAsistencia
@@ -33,6 +35,7 @@ from gimnasio.ui.reportes import PantallaReportes
 
 INTERVALO_REVISION_MS = 15_000
 INTERVALO_AVISO_BACKUP_MS = 10 * 60_000
+INTERVALO_REVISION_DIA_MS = 60_000
 
 
 @dataclass(frozen=True)
@@ -196,6 +199,13 @@ class VentanaPrincipal(QMainWindow):
         self._temporizador_aviso.setInterval(INTERVALO_AVISO_BACKUP_MS)
         self._temporizador_aviso.timeout.connect(self.actualizar_aviso_backup)
         self._temporizador_aviso.start()
+        # El programa puede quedar abierto de un día para otro: a la medianoche (o al
+        # despertar el computador) las fechas de «hoy» pasan al nuevo día.
+        self._hoy = servicios.clientes.hoy()
+        self._temporizador_dia = QTimer(self)
+        self._temporizador_dia.setInterval(INTERVALO_REVISION_DIA_MS)
+        self._temporizador_dia.timeout.connect(self.revisar_cambio_de_dia)
+        self._temporizador_dia.start()
 
     # --- construcción -------------------------------------------------------
     def _crear_barra_superior(self, nombre: str) -> QWidget:
@@ -308,7 +318,22 @@ class VentanaPrincipal(QMainWindow):
         item = self.navegacion.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
+    def revisar_cambio_de_dia(self) -> bool:
+        """Si cambió el día desde la última revisión, pone la fecha nueva en los campos
+        que mostraban «hoy» y refresca la lista de Recepción."""
+        if not hasattr(self, "_hoy"):
+            return False  # todavía se está armando la ventana
+        hoy = self._servicios.clientes.hoy()
+        if hoy == self._hoy:
+            return False
+        anterior, self._hoy = self._hoy, hoy
+        actualizar_fechas_de_hoy(self.pantallas, anterior, hoy)
+        if self.pantalla_recepcion:
+            self.pantalla_recepcion.actualizar_lista()
+        return True
+
     def _al_cambiar_modulo(self, _fila: int) -> None:
+        self.revisar_cambio_de_dia()
         if self.modulo_actual() == "recepcion" and self.pantalla_recepcion:
             self.pantalla_recepcion.enfocar()
         elif self._pantalla_completa:

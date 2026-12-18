@@ -12,6 +12,7 @@
 - Ayuda de Pagos actualizada. Pruebas nuevas en `test_pagos.py`, `test_mensualidad_casillero.py` y `test_ui_pagos.py`.
 
 - **Recibo sin guardar archivos (mismo PR):** al registrar un pago el recibo va directo a la impresora sin crear un PDF. Si la predeterminada de Windows es una impresora que guarda archivos («Microsoft Print to PDF», XPS, OneNote, Fax) ya no se usa, porque abría «Guardar resultado de impresión» y fallaba por permisos: solo se avisa que no se imprimió y que el pago quedó guardado. «Ver recibo» crea el PDF en la carpeta temporal de Windows, no en la carpeta de datos.
+- **Fecha de hoy con el programa abierto varios días (mismo PR):** las pantallas se crean una vez al iniciar sesión, así que sus campos de fecha se quedaban en el día en que se abrió el programa (p. ej. el cierre de caja de Recepción seguía en el día anterior). La ventana principal revisa cada minuto y al cambiar de módulo si cambió el día; si cambió, los campos de fecha que mostraban «hoy» pasan al nuevo día (los que el usuario cambió a otra fecha se quedan) y se refresca la lista de Recepción (`comunes.actualizar_fechas_de_hoy`).
 - Revisado: Borrar pagos → Hasta una fecha nunca borra la última membresía de cada cliente, así la vigencia no cambia; se reforzó la prueba.
 
 ### Decisiones
