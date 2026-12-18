@@ -76,9 +76,9 @@ En la pantalla **Pagos**, pulse **Pagar casillero…** y escriba el código, doc
 
 Cada recibo tiene un **número consecutivo** (por ejemplo R-000123) que nunca se repite. Un recibo puede tener dos conceptos cuando la mensualidad y el casillero se pagan juntos; si después se anula uno de los dos, el recibo lo muestra como ANULADO y el total solo cuenta el otro. El recibo mide **21,5 × 9,5 cm**: un tercio de hoja carta, así de cada hoja salen 3 recibos. Trae el logo y los datos del gimnasio (NIT, dirección, teléfono), el cliente, el concepto, las fechas, el método, el valor, el saldo que quedó y quién atendió.
 
-Al registrar cualquier pago (renovación, inscripción, mensualidad con casillero o solo casillero) el recibo se **imprime solo** en la **impresora predeterminada** de Windows. Para que salga en otra impresora, márquela como predeterminada en Windows (Configuración → Impresoras y escáneres). Si no hay impresora o no responde, el programa avisa y abre el PDF para imprimirlo a mano.
+Al registrar cualquier pago (renovación, inscripción, mensualidad con casillero o solo casillero) el recibo se **imprime solo** en la **impresora predeterminada** de Windows. Para que salga en otra impresora, márquela como predeterminada en Windows (Configuración → Impresoras y escáneres). Si no hay impresora de papel (o la predeterminada es una que guarda archivos, como «Microsoft Print to PDF»), el programa solo avisa: el pago queda guardado y el recibo se puede sacar después. Si la impresora no responde, avisa y abre el PDF para imprimirlo a mano.
 
-Para verlo o reimprimirlo, seleccione el pago y pulse **Ver / imprimir recibo** (en la ficha o en la pantalla Pagos). Se abre en el visor de PDF del computador, desde donde se imprime. Los recibos se guardan en la carpeta de datos del programa.
+Para verlo o reimprimirlo, seleccione el pago y pulse **Ver / imprimir recibo** (en la ficha o en la pantalla Pagos). Se abre en el visor de PDF del computador, desde donde se imprime. Los recibos **no se guardan** en el computador: el pago queda en el historial y el recibo se vuelve a sacar cuando se necesite.
 
 El recibo no es una factura electrónica.
 

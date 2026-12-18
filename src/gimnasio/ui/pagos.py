@@ -69,24 +69,38 @@ def abrir_archivo(ruta: Path) -> None:
 def abrir_recibo(padre: QWidget, servicios: Servicios, actual: UsuarioActual, pago_id: int,
                  abrir: Callable[[Path], None] | None = None,
                  imprimir: bool = False) -> Path | None:
-    """Genera el PDF del recibo (queda guardado en la carpeta de recibos) y lo abre.
+    """Muestra el recibo en PDF (archivo temporal, no se guarda una copia permanente).
 
     Con `imprimir` (al guardar un pago) el recibo va directo a la impresora
-    predeterminada, sin abrir el PDF. Si no se puede imprimir se avisa y se abre el PDF
-    para imprimirlo a mano. Un `abrir` distinto del visor de Windows (las pruebas)
-    recibe la ruta del PDF en lugar de imprimir."""
+    predeterminada, sin crear ni abrir el PDF. Si no hay impresora de papel (ninguna, o
+    una que guarda archivos como «Microsoft Print to PDF») solo se avisa: el pago ya
+    quedó en el historial. Si la impresora no respondió se avisa y se abre el PDF para
+    imprimirlo a mano. Un `abrir` distinto del visor de Windows (las pruebas) recibe la
+    ruta del PDF en lugar de imprimir."""
+    from gimnasio.reportes.recibo_impresion import SinImpresoraDeRecibos
+
+    if imprimir and abrir in (None, abrir_archivo):
+        try:
+            servicios.pagos.imprimir_recibo(actual, pago_id)
+            return None
+        except SinImpresoraDeRecibos as e:
+            informar(padre, "Recibo no impreso",
+                     f"{e}\n\nEl pago quedó guardado. El recibo se puede ver o imprimir "
+                     "después desde la ficha del cliente (pestaña Pagos → Ver recibo).")
+            return None
+        except ErrorNegocio as e:
+            mostrar_error(padre, ErrorNegocio(
+                f"No se pudo imprimir el recibo. {e}\n\nSe abre el recibo para imprimirlo a mano."))
     try:
         ruta = servicios.pagos.generar_recibo(actual, pago_id)
     except ErrorNegocio as e:
         mostrar_error(padre, e)
         return None
-    if imprimir and abrir in (None, abrir_archivo):
-        try:
-            servicios.pagos.imprimir_recibo(actual, pago_id)
-            return ruta
-        except ErrorNegocio as e:
-            mostrar_error(padre, ErrorNegocio(
-                f"No se pudo imprimir el recibo. {e}\n\nSe abre el recibo para imprimirlo a mano."))
+    except OSError:
+        mostrar_error(padre, ErrorNegocio(
+            "No se pudo crear el archivo del recibo. Cierre el recibo si está abierto "
+            "e intente de nuevo."))
+        return None
     (abrir or abrir_archivo)(ruta)
     return ruta
 

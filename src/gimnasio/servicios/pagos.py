@@ -23,6 +23,7 @@ Reglas:
 from __future__ import annotations
 
 import json
+import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -956,12 +957,14 @@ class ServicioPagos:
     def generar_recibo(
         self, actual: UsuarioActual, pago_id: int, destino: Path | str | None = None
     ) -> Path:
-        """Crea el PDF del recibo (por defecto en la carpeta de datos, subcarpeta recibos)."""
+        """Crea el PDF del recibo para verlo en pantalla. Por defecto va a la carpeta
+        temporal de Windows (no se guarda una copia permanente: el pago queda en el
+        historial y el recibo se puede volver a sacar cuando se necesite)."""
         from gimnasio.reportes.recibo import crear_recibo_pdf
 
         datos = self.datos_recibo(actual, pago_id)
         if destino is None:
-            carpeta = (self._carpeta or cfg.carpeta_datos()) / "recibos"
+            carpeta = Path(tempfile.gettempdir()) / cfg.NOMBRE_APP / "recibos"
             carpeta.mkdir(parents=True, exist_ok=True)
             destino = carpeta / f"{datos.recibo}.pdf"
         destino = Path(destino)

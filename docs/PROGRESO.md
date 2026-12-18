@@ -11,6 +11,9 @@
 - La ficha y la pantalla Pagos avisan al anular con qué fecha quedó el cliente (`comunes.informar`, aviso que no bloquea).
 - Ayuda de Pagos actualizada. Pruebas nuevas en `test_pagos.py`, `test_mensualidad_casillero.py` y `test_ui_pagos.py`.
 
+- **Recibo sin guardar archivos (mismo PR):** al registrar un pago el recibo va directo a la impresora sin crear un PDF. Si la predeterminada de Windows es una impresora que guarda archivos («Microsoft Print to PDF», XPS, OneNote, Fax) ya no se usa, porque abría «Guardar resultado de impresión» y fallaba por permisos: solo se avisa que no se imprimió y que el pago quedó guardado. «Ver recibo» crea el PDF en la carpeta temporal de Windows, no en la carpeta de datos.
+- Revisado: Borrar pagos → Hasta una fecha nunca borra la última membresía de cada cliente, así la vigencia no cambia; se reforzó la prueba.
+
 ### Decisiones
 - Si la membresía tiene otro pago válido (saldos de cuando se recibían abonos), solo se anula ese pago y la membresía sigue.
 - El pago de un casillero recién asignado no cambia la fecha del casillero (no hay una anterior); se corrige o libera a mano.

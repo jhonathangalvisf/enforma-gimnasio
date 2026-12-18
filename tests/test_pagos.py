@@ -580,7 +580,9 @@ def test_recibo_pdf(servicios, admin, recepcion, mensual, cliente, tmp_path, fab
     assert datos.gimnasio_nit == "900.123.456-7"
     assert "26/11/2026 al 25/12/2026" in datos.detalle
     ruta = servicios.pagos.generar_recibo(recepcion, m.pago.id)
-    assert ruta == tmp_path / "recibos" / "R-000001.pdf"
+    # Va a la carpeta temporal: no queda una copia permanente en la carpeta de datos.
+    assert ruta.name == "R-000001.pdf" and ruta.parent.name == "recibos"
+    assert tmp_path not in ruta.parents
     assert ruta.read_bytes().startswith(b"%PDF")
     # Pagar después el saldo antiguo no cambia el saldo que muestra el primer recibo.
     abono = servicios.pagos.registrar_pago(recepcion, cliente, DatosPago(70_000), membresia_id=m.id)

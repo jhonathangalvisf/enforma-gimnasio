@@ -25,6 +25,20 @@ class ErrorImpresion(ErrorNegocio):
     """No se pudo imprimir (no hay impresora o la impresora no respondió)."""
 
 
+class SinImpresoraDeRecibos(ErrorImpresion):
+    """No hay impresora de papel predeterminada (ninguna, o una que guarda archivos)."""
+
+
+# Impresoras de Windows que no imprimen en papel sino que piden dónde guardar un archivo.
+# Con ellas el recibo no se "imprime": Windows abriría «Guardar resultado de impresión».
+IMPRESORAS_VIRTUALES = ("pdf", "xps", "onenote", "fax", "send to", "enviar a")
+
+
+def es_impresora_virtual(nombre: str) -> bool:
+    nombre = nombre.lower()
+    return any(v in nombre for v in IMPRESORAS_VIRTUALES)
+
+
 def impresora_predeterminada() -> str | None:
     """Nombre de la impresora predeterminada de Windows, o None si no hay ninguna."""
     info = QPrinterInfo.defaultPrinter()
@@ -37,9 +51,15 @@ def imprimir_recibo(datos: DatosRecibo, impresora: QPrinter | None = None) -> st
     if impresora is None:
         nombre = impresora_predeterminada()
         if nombre is None:
-            raise ErrorImpresion(
+            raise SinImpresoraDeRecibos(
                 "Este computador no tiene una impresora predeterminada. Elija una en "
                 "Windows (Configuración → Impresoras y escáneres).")
+        if es_impresora_virtual(nombre):
+            raise SinImpresoraDeRecibos(
+                f"La impresora predeterminada de Windows es «{nombre}», que no imprime en "
+                "papel sino que guarda un archivo. Conecte la impresora de recibos y "
+                "márquela como predeterminada en Windows (Configuración → Impresoras y "
+                "escáneres).")
         impresora = QPrinter(QPrinterInfo.defaultPrinter(), QPrinter.PrinterMode.HighResolution)
     alto = alto_recibo(datos)
     impresora.setDocName(f"Recibo {datos.recibo}")
