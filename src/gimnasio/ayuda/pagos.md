@@ -89,7 +89,9 @@ Los pagos y las membresías **no se borran**: se anulan con un **motivo** obliga
 - **Anular pago…:** en la ficha (pestaña Pagos) o en la pantalla Pagos. El pago deja de sumar en la caja y en los reportes, y su recibo se reimprime con la marca "ANULADO".
 - **Anular membresía…:** en la pestaña Membresías. Anula también todos sus pagos con el mismo motivo.
 
-Si se anula un pago de casillero, la fecha del casillero no cambia sola: el administrador la ajusta con **Corregir vencimiento** en Casilleros.
+**Si se anula el pago de una renovación** (por ejemplo, se cobró al cliente equivocado), la mensualidad de ese pago también se anula y la **vigencia vuelve a la fecha que tenía antes**. No queda ningún saldo pendiente. Un aviso muestra la fecha con la que queda el cliente.
+
+Si se anula el pago de una **renovación de casillero**, el casillero vuelve a la fecha de vencimiento que tenía antes. Si era el pago de un casillero recién asignado, la fecha no cambia: el administrador la ajusta con **Corregir vencimiento** o libera el casillero en Casilleros.
 
 ## Cierre de caja (pantalla Pagos)
 

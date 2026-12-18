@@ -30,7 +30,7 @@ from gimnasio.servicios.autorizaciones import (
 from gimnasio.ui.autorizacion import (
     asegurar_autorizacion, olvidar_autorizacion_si_falla, pedir_clave_siempre,
 )
-from gimnasio.ui.comunes import boton, celda, etiqueta, mostrar_error, tabla
+from gimnasio.ui.comunes import boton, celda, etiqueta, informar, mostrar_error, tabla
 from gimnasio.ui.dialogos import _DialogoBase
 
 LOCAL_CO = QLocale(QLocale.Language.Spanish, QLocale.Country.Colombia)
@@ -811,12 +811,15 @@ class PantallaPagos(QWidget):
             return
         fila = next(f for f in self.cierre.filas if f.pago_id == pago_id)
         motivo = self._pedir(self, "Anular pago",
-                             f"Motivo para anular el recibo {fila.recibo} por {pesos(fila.monto)}:")
+                             f"Motivo para anular el recibo {fila.recibo} por {pesos(fila.monto)}.\n"
+                             "Si es el pago de una renovación, la vigencia vuelve a la "
+                             "fecha anterior:")
         if motivo is None:
             return
         try:
-            self._servicios.pagos.anular_pago(self._actual, pago_id, motivo)
+            anulado = self._servicios.pagos.anular_pago(self._actual, pago_id, motivo)
         except ErrorNegocio as e:
             mostrar_error(self, e)
             return
         self.actualizar()
+        informar(self, "Pago anulado", anulado.mensaje)

@@ -38,6 +38,17 @@ def mostrar_error(padre: QWidget | None, error: Exception) -> None:
     QMessageBox.warning(padre, "No se pudo completar", texto)
 
 
+def informar(padre: QWidget | None, titulo: str, texto: str) -> QMessageBox | None:
+    """Aviso informativo que no detiene el programa (se cierra con Aceptar)."""
+    if not texto:
+        return None
+    caja = QMessageBox(QMessageBox.Icon.Information, titulo, texto,
+                       QMessageBox.StandardButton.Ok, padre)
+    caja.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    caja.open()
+    return caja
+
+
 def confirmar(padre: QWidget | None, titulo: str, texto: str) -> bool:
     respuesta = QMessageBox.question(
         padre, titulo, texto,

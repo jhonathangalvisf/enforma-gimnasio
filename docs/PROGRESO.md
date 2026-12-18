@@ -1,5 +1,24 @@
 # Progreso
 
+## Anular el pago de una renovación devuelve la vigencia anterior ✅ (18/12/2026, versión 1.1.15)
+
+### Qué reportó el dueño
+- Al anular el pago de una renovación mal hecha, el cliente quedaba con la vigencia nueva (como si hubiera pagado) y con un aviso de "saldo pendiente" por el valor del plan.
+
+### Qué se hizo
+- `ServicioPagos.anular_pago` ahora devuelve `PagoAnulado`. Si el pago es de una mensualidad y esta se queda sin pagos válidos, la mensualidad también se anula (motivo «Pago R-xxxxxx anulado: …», auditoría `membresia_anulada` con `por_pago_anulado` y `vigencia_vuelve_a`). Como la vigencia se calcula con la última membresía activa, vuelve sola a la anterior y desaparece el saldo falso.
+- Si el pago es de una renovación de casillero y el casillero sigue con el vencimiento de esa renovación, vuelve al vencimiento anterior (sacado de la auditoría `casillero_renovado` del mismo recibo) y queda auditado como `casillero_vencimiento_corregido`.
+- La ficha y la pantalla Pagos avisan al anular con qué fecha quedó el cliente (`comunes.informar`, aviso que no bloquea).
+- Ayuda de Pagos actualizada. Pruebas nuevas en `test_pagos.py`, `test_mensualidad_casillero.py` y `test_ui_pagos.py`.
+
+### Decisiones
+- Si la membresía tiene otro pago válido (saldos de cuando se recibían abonos), solo se anula ese pago y la membresía sigue.
+- El pago de un casillero recién asignado no cambia la fecha del casillero (no hay una anterior); se corrige o libera a mano.
+- Sin migración.
+
+### Pendientes
+- Ninguno.
+
 ## Vencimiento editable al renovar ✅ (17/12/2026, versión 1.1.14)
 
 ### Qué pidió el dueño

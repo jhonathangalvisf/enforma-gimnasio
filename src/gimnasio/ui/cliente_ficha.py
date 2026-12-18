@@ -22,7 +22,7 @@ from gimnasio.servicios.errores import ErrorNegocio, ErrorValidacion
 from gimnasio.servicios.pagos import CONCEPTOS, METODOS, numero_recibo
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, puede_reactivar
 from gimnasio.ui.clientes import COLOR_VIGENCIA, texto_vigencia
-from gimnasio.ui.comunes import boton, celda, etiqueta, mostrar_error, tabla
+from gimnasio.ui.comunes import boton, celda, etiqueta, informar, mostrar_error, tabla
 from gimnasio.ui.dialogos import _DialogoBase
 
 RESULTADOS = {
@@ -560,15 +560,17 @@ class DialogoFicha(QDialog):
             return
         motivo = self.pedir_motivo(self, "Anular pago",
                                    f"Motivo para anular el pago de {pesos(pago.monto)} "
-                                   "(queda en la auditoría):")
+                                   "(queda en la auditoría).\nSi es el pago de una renovación, "
+                                   "la vigencia vuelve a la fecha anterior:")
         if motivo is None:
             return
         try:
-            self._servicios.pagos.anular_pago(self._actual, pago.id, motivo)
+            anulado = self._servicios.pagos.anular_pago(self._actual, pago.id, motivo)
         except ErrorNegocio as e:
             mostrar_error(self, e)
             return
         self._recargar_en(PESTANA_PAGOS)
+        informar(self, "Pago anulado", anulado.mensaje)
 
     def anular_membresia(self) -> None:
         m = self.membresia_seleccionada()
