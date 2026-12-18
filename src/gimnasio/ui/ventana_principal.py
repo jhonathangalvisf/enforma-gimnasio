@@ -318,6 +318,13 @@ class VentanaPrincipal(QMainWindow):
         item = self.navegacion.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
+    def changeEvent(self, evento: QEvent) -> None:  # noqa: N802 (nombre de Qt)
+        # Al volver a la ventana (también al abrir Enforma otra vez estando ya abierto,
+        # que solo trae al frente esta ventana) se revisa si ya es otro día.
+        if evento.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self.revisar_cambio_de_dia()
+        super().changeEvent(evento)
+
     def revisar_cambio_de_dia(self) -> bool:
         """Si cambió el día desde la última revisión, pone la fecha nueva en los campos
         que mostraban «hoy» y refresca la lista de Recepción."""

@@ -42,6 +42,7 @@ def auditorias(fabrica, accion):
 
 # --- códigos ------------------------------------------------------------------------
 
+@pytest.mark.usefixtures("sin_codigos_ausentes")
 def test_codigo_manual_no_mueve_el_consecutivo(clientes, admin, servicios):
     for _ in range(3):
         nuevo(clientes, admin)
@@ -66,6 +67,7 @@ def test_consecutivo_salta_codigos_dados_a_mano(clientes, admin, servicios):
     assert clientes.codigo_sugerido(admin) == "000006"  # 2..5 ocupados
 
 
+@pytest.mark.usefixtures("sin_codigos_ausentes")
 def test_sin_consecutivo_guardado_sigue_al_mas_alto(clientes, admin, sesion):
     from tests.conftest import nuevo_cliente
 
@@ -94,6 +96,7 @@ def test_normalizar_codigo():
     assert normalizar_codigo("999999") == "999999"
 
 
+@pytest.mark.usefixtures("sin_codigos_ausentes")
 def test_cambiar_codigo_conserva_historial(clientes, admin, recepcion, fabrica):
     c = nuevo(clientes, admin)
     otro = nuevo(clientes, admin)
@@ -187,3 +190,39 @@ def test_resumen_y_filtro_al_dia(clientes, admin, fabrica):
 def test_resumen_base_vacia(clientes, recepcion):
     r = clientes.resumen(recepcion)
     assert r.total == 0 and r.al_dia == 0
+
+
+def test_primero_sugiere_los_codigos_ausentes(clientes, admin, servicios, sesion):
+    """Pedido del 18/12/2026: los códigos que faltan entre 1 y 9833 se sugieren primero,
+    del menor al mayor; después sigue el consecutivo normal."""
+    from tests.conftest import nuevo_cliente
+
+    for n in (1, 2, 4, 9831, 9833, 12000):
+        nuevo_cliente(sesion, n)
+    sesion.commit()
+    assert clientes.codigo_sugerido(admin) == "000003"
+    assert nuevo(clientes, admin).codigo == "000003"
+    assert nuevo(clientes, admin).codigo == "000005"
+    # Lo que se da de los ausentes no mueve el consecutivo guardado.
+    assert servicios.configuracion.obtener("codigo_siguiente") == 0
+    # Con todos los ausentes llenos, sigue el consecutivo (después del más alto).
+    servicios.configuracion.guardar(admin, {"codigos_ausentes_hasta": 5})
+    assert clientes.codigo_sugerido(admin) == "012001"
+    assert nuevo(clientes, admin).codigo == "012001"
+    assert clientes.codigo_sugerido(admin) == "012002"
+    # Volver a buscar ausentes hasta 9833: el siguiente es el 6.
+    servicios.configuracion.guardar(admin, {"codigos_ausentes_hasta": 9833})
+    assert clientes.codigo_sugerido(admin) == "000006"
+    # 0 = no buscar ausentes.
+    servicios.configuracion.guardar(admin, {"codigos_ausentes_hasta": 0})
+    assert clientes.codigo_sugerido(admin) == "012002"
+
+
+def test_codigo_ausente_cuando_estan_todos_hasta_el_limite(clientes, admin, sesion):
+    from tests.conftest import nuevo_cliente
+
+    for n in range(1, 6):
+        nuevo_cliente(sesion, n)
+    sesion.commit()
+    # Faltan del 6 al 9833: se sugiere el 6 (el menor ausente).
+    assert clientes.codigo_sugerido(admin) == "000006"

@@ -206,6 +206,7 @@ def test_modo_prueba_no_guarda_nada_ni_toca_el_origen(servicios, admin, fabrica,
 
 
 # --- importación real -------------------------------------------------------------
+@pytest.mark.usefixtures("sin_codigos_ausentes")
 def test_importar_de_verdad(servicios, admin, fabrica, db3):
     con_copias(servicios, admin)
     r = servicios.importacion.importar(admin, db3, guardar=True)
