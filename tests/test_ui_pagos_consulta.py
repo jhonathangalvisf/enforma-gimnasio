@@ -130,6 +130,9 @@ def test_borrar_pagos_de_un_cliente(qapp, servicios, admin, historial):
     d.entrar()
     assert [d.modos.tabText(i) for i in range(d.modos.count())] == [
         "Hasta una fecha", "De un cliente"]
+    # La lista deja ver varios pagos (antes quedaba de una sola fila, ilegible).
+    alto_fila = d.tabla_cliente.verticalHeader().defaultSectionSize()
+    assert d.tabla_cliente.minimumHeight() >= 6 * alto_fila
     d.campo_codigo_cliente.setText("1")
     d.buscar_cliente()
     assert d.tabla_cliente.rowCount() == 4 and "Ana Prueba" in d.etiqueta_cliente.text()

@@ -16,6 +16,7 @@
 - **Renovar dentro de Clientes sin volver a pedir la clave (mismo PR, pedido del 18/12):** si el módulo de Clientes ya se abrió con la clave, «Renovar membresía» (lista o ficha abierta desde ahí) no la pide otra vez. `ServicioAutorizaciones.derivar` saca una autorización de pago de un solo uso de la del módulo (solo esa combinación, `DERIVABLES`). En Recepción, Asistencia y la ficha abierta desde Recepción se sigue pidiendo cada vez. Al salir del módulo la autorización se olvida.
 - **Códigos ausentes primero (mismo PR, pedido del 18/12):** al inscribir se sugiere el menor código que nadie tiene entre 1 y el parámetro «codigos_ausentes_hasta» (por defecto 9833, el dueño lo pidió así; 0 = apagado). Dar un código ausente no mueve el consecutivo; cuando no falta ninguno sigue el consecutivo de siempre. Sin migración (es un parámetro de `config`).
 - **Fecha al volver a abrir Enforma:** abrirlo otra vez estando abierto solo trae al frente la ventana existente (instancia única), por eso seguía mostrando el día anterior. La revisión del cambio de día también se hace al activar la ventana.
+- Borrar pagos → De un cliente: la lista de pagos tiene altura mínima de 6 filas (en el PC del dueño quedaba de una fila).
 - Revisado: Borrar pagos → Hasta una fecha nunca borra la última membresía de cada cliente, así la vigencia no cambia; se reforzó la prueba.
 
 ### Decisiones

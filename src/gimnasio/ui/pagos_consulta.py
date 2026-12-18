@@ -314,6 +314,11 @@ class PestanaDepuracion(QWidget):
         cc.addWidget(self.etiqueta_cliente)
         self.tabla_cliente = tabla(self.COLUMNAS_CLIENTE)
         self.tabla_cliente.setSortingEnabled(False)
+        # Que se vean varios pagos aunque la pantalla sea pequeña (antes quedaba de una
+        # fila y no se alcanzaba a leer; si no cabe, la pantalla se desplaza).
+        alto_fila = self.tabla_cliente.verticalHeader().defaultSectionSize()
+        self.tabla_cliente.setMinimumHeight(
+            self.tabla_cliente.horizontalHeader().sizeHint().height() + 6 * alto_fila + 4)
         cc.addWidget(self.tabla_cliente, 1)
         fila_marcar = QHBoxLayout()
         self.boton_marcar_todos = boton("Marcar todos")
