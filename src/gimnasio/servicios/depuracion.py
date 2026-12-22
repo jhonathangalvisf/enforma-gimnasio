@@ -8,10 +8,11 @@ gimnasio para aligerar el historial. Por eso lleva varias protecciones:
 - La fecha de corte debe ser anterior a hoy: nunca se borra la caja del día.
 - Antes de borrar se hace **siempre** una copia de seguridad cifrada y un Excel con
   todo lo que se va a quitar. Si cualquiera de los dos falla, no se borra nada.
-- No se rompe el historial del cliente: se conserva la última membresía de cada
-  cliente con sus pagos, y las membresías que terminan después del corte con los
-  suyos (borrarlos cambiaría su saldo). Junto con los pagos se borran las membresías
-  ya terminadas a las que pertenecían.
+- La vigencia no cambia (decisión del dueño, 22/12/2026): se borran todos los pagos hasta
+  el corte, pero se conservan la última membresía de cada cliente y las que terminan
+  después del corte. El valor borrado queda en `Membresia.pagado_borrado` para que no
+  aparezca un saldo pendiente falso. Las membresías más antiguas, ya terminadas, se
+  borran junto con sus pagos.
 - La secuencia de recibos no se reutiliza nunca: el siguiente número sigue después
   del mayor que haya existido.
 - Queda en la auditoría: fecha de corte, cantidades, valor total y archivos creados.
@@ -30,7 +31,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from gimnasio import config as cfg
@@ -57,9 +58,19 @@ class VistaPrevia:
     monto_validos: int
     anulados: int
     membresias: int
-    pagos_conservados: int  # pagos del periodo que se conservan (membresías vigentes o últimas)
+    membresias_conservadas: int  # se borran sus pagos, pero la membresía y su fecha siguen
     primer_pago: datetime | None
     ultimo_pago: datetime | None
+
+
+@dataclass(frozen=True)
+class _Seleccion:
+    """Lo que se borra con un corte y lo que hay que anotar en lo que se conserva."""
+
+    vista: VistaPrevia
+    pagos_ids: list[int]
+    membresias_ids: list[int]
+    pagado_borrado: dict[int, int]  # membresía conservada -> valor válido que se borra
 
 
 @dataclass(frozen=True)
@@ -189,7 +200,7 @@ class ServicioDepuracion:
         self.comprobar_clave(actual, clave)
         self._validar_corte(corte)
         with self._fabrica() as sesion:
-            return self._vista(sesion, corte)[0]
+            return self._vista(sesion, corte).vista
 
     def depurar(self, actual: UsuarioActual, clave: str, corte: date,
                 motivo: str) -> ResultadoDepuracion:
@@ -199,8 +210,10 @@ class ServicioDepuracion:
         if len(motivo) < 3:
             raise ErrorValidacion("Escriba el motivo de la depuración.")
         with self._fabrica() as sesion:
-            vista, pagos_ids, membresias_ids = self._vista(sesion, corte)
-        if not pagos_ids and not membresias_ids:
+            seleccion = self._vista(sesion, corte)
+        vista, pagos_ids = seleccion.vista, seleccion.pagos_ids
+        membresias_ids = seleccion.membresias_ids
+        if not pagos_ids:
             raise ErrorValidacion(f"No hay pagos para borrar hasta el {formato_fecha(corte)}.")
 
         # 1. Excel con todo lo que se va a quitar (si falla, no se borra nada).
@@ -215,9 +228,9 @@ class ServicioDepuracion:
             "pagos_borrados": vista.pagos, "valor_validos": vista.monto_validos,
             "anulados_borrados": vista.anulados,
             "membresias_borradas": vista.membresias,
-            "pagos_conservados": vista.pagos_conservados,
+            "membresias_conservadas": vista.membresias_conservadas,
             "excel": excel.name, "copia_seguridad": rutas[0] if rutas else "",
-        })
+        }, pagado_borrado=seleccion.pagado_borrado)
         return ResultadoDepuracion(vista=vista, excel=excel,
                                    copia_seguridad=rutas[0] if rutas else "")
 
@@ -340,9 +353,11 @@ class ServicioDepuracion:
                 if getattr(e, "exitoso", False)]
 
     def _borrar(self, actual: UsuarioActual, pagos_ids: list[int], membresias_ids: list[int],
-                accion: str, detalle: dict, entidad_id: int | None = None) -> None:
+                accion: str, detalle: dict, entidad_id: int | None = None,
+                pagado_borrado: dict[int, int] | None = None) -> None:
         """Borra en una sola transacción y deja la auditoría. La numeración de recibos
-        sigue después del mayor que haya existido."""
+        sigue después del mayor que haya existido. `pagado_borrado`: valor que se suma
+        como ya pagado a las membresías que se conservan."""
         with self._fabrica() as sesion:
             usuario_vigente(sesion, actual)
             maximo = sesion.scalar(select(func.max(Pago.consecutivo))) or 0
@@ -351,6 +366,11 @@ class ServicioDepuracion:
             sesion.merge(Config(clave="recibo_siguiente", valor=str(siguiente)))
             for bloque in _bloques(pagos_ids):
                 sesion.execute(delete(Pago).where(Pago.id.in_(bloque)))
+            for membresia_id, valor in (pagado_borrado or {}).items():
+                if valor:
+                    sesion.execute(
+                        update(Membresia).where(Membresia.id == membresia_id)
+                        .values(pagado_borrado=Membresia.pagado_borrado + valor))
             for bloque in _bloques(membresias_ids):
                 sesion.execute(delete(Membresia).where(Membresia.id.in_(bloque)))
             auditoria.registrar(
@@ -382,14 +402,14 @@ class ServicioDepuracion:
             raise ErrorValidacion(
                 "La fecha de corte debe ser anterior a hoy: los pagos de hoy no se borran.")
 
-    def _vista(self, sesion: Session, corte: date) -> tuple[VistaPrevia, list[int], list[int]]:
+    def _vista(self, sesion: Session, corte: date) -> _Seleccion:
         """Qué se borraría con ese corte (incluido el día de corte)."""
         limite = inicio_dia_utc(corte + timedelta(days=1))
         # Última membresía activa de cada cliente: nunca se borra.
         ultimas = self._ultimas_membresias(sesion)
         # Membresías que se borran con sus pagos: terminaron hasta el corte, no son la
-        # última del cliente, tienen pagos y todos son de hasta el corte. Las que no
-        # tienen pagos se conservan (no son pagos).
+        # última del cliente, tienen pagos y todos son de hasta el corte. Las demás se
+        # conservan aunque se borren sus pagos: así la vigencia no cambia.
         con_pagos_recientes = select(Pago.membresia_id).where(
             Pago.membresia_id.is_not(None), Pago.fecha_hora >= limite)
         con_pagos = select(Pago.membresia_id).where(Pago.membresia_id.is_not(None))
@@ -402,26 +422,20 @@ class ServicioDepuracion:
             select(Pago.id, Pago.membresia_id, Pago.monto, Pago.anulado, Pago.fecha_hora)
             .where(Pago.fecha_hora < limite)
         ).all()
-        borrar, conservados = [], 0
-        monto = anulados = 0
-        primero = ultimo = None
+        pagado: dict[int, int] = {}  # membresías que se conservan: valor válido borrado
         for f in filas:
             if f.membresia_id is not None and f.membresia_id not in candidatas:
-                conservados += 1
-                continue
-            borrar.append(f.id)
-            if f.anulado:
-                anulados += 1
-            else:
-                monto += f.monto
-            primero = f.fecha_hora if primero is None or f.fecha_hora < primero else primero
-            ultimo = f.fecha_hora if ultimo is None or f.fecha_hora > ultimo else ultimo
+                pagado[f.membresia_id] = (
+                    pagado.get(f.membresia_id, 0) + (0 if f.anulado else f.monto))
+        fechas = [f.fecha_hora for f in filas]
         vista = VistaPrevia(
-            corte=corte, pagos=len(borrar), monto_validos=monto, anulados=anulados,
-            membresias=len(candidatas), pagos_conservados=conservados,
-            primer_pago=primero, ultimo_pago=ultimo,
+            corte=corte, pagos=len(filas),
+            monto_validos=sum(f.monto for f in filas if not f.anulado),
+            anulados=sum(1 for f in filas if f.anulado),
+            membresias=len(candidatas), membresias_conservadas=len(pagado),
+            primer_pago=min(fechas, default=None), ultimo_pago=max(fechas, default=None),
         )
-        return vista, borrar, sorted(candidatas)
+        return _Seleccion(vista, [f.id for f in filas], sorted(candidatas), pagado)
 
     @staticmethod
     def _ultimas_membresias(sesion: Session) -> set[int]:

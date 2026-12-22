@@ -5,9 +5,10 @@ de seguridad)."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QStackedWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
@@ -271,10 +272,11 @@ class PestanaDepuracion(QWidget):
         por_fecha = QWidget()
         cf = QVBoxLayout(por_fecha)
         cf.addWidget(etiqueta(
-            "Se conservan la última membresía de cada cliente y sus pagos.", "textoSuave"))
+            "Se borran todos los pagos hasta esa fecha. El vencimiento de los clientes no "
+            "cambia. Los pagos de hoy no se borran: se anulan desde la ficha del cliente.",
+            "textoSuave"))
         f2 = QFormLayout()
-        hoy = servicios.pagos.hoy()
-        self.campo_corte = campo_fecha(hoy.replace(year=hoy.year - 1))
+        self.campo_corte = campo_fecha(self._ayer())
         self.campo_motivo = QLineEdit()
         self.campo_motivo.setMaxLength(200)
         self.campo_motivo.setPlaceholderText("Por ejemplo: aligerar historial de años anteriores")
@@ -314,6 +316,11 @@ class PestanaDepuracion(QWidget):
         cc.addWidget(self.etiqueta_cliente)
         self.tabla_cliente = tabla(self.COLUMNAS_CLIENTE)
         self.tabla_cliente.setSortingEnabled(False)
+        # Que se vean varios pagos aunque la pantalla sea pequeña (antes quedaba de una
+        # fila y no se alcanzaba a leer; si no cabe, la pantalla se desplaza).
+        alto_fila = self.tabla_cliente.verticalHeader().defaultSectionSize()
+        self.tabla_cliente.setMinimumHeight(
+            self.tabla_cliente.horizontalHeader().sizeHint().height() + 6 * alto_fila + 4)
         cc.addWidget(self.tabla_cliente, 1)
         fila_marcar = QHBoxLayout()
         self.boton_marcar_todos = boton("Marcar todos")
@@ -365,6 +372,9 @@ class PestanaDepuracion(QWidget):
         self.boton_desmarcar.clicked.connect(lambda: self._marcar_todos(False))
         self.boton_borrar_cliente.clicked.connect(self.borrar_cliente)
         self.bloquear()
+
+    def _ayer(self) -> date:
+        return self._servicios.pagos.hoy() - timedelta(days=1)
 
     # --- estados ----------------------------------------------------------------------
     def bloquear(self) -> None:
@@ -428,6 +438,9 @@ class PestanaDepuracion(QWidget):
         self._clave = clave
         self.campo_clave.clear()
         self.resultado.clear()
+        # Siempre empieza en ayer, aunque el programa lleve varios días abierto.
+        ayer = self._ayer()
+        self.campo_corte.setDate(QDate(ayer.year, ayer.month, ayer.day))
         self.paginas.setCurrentIndex(2)
 
     def ver_vista(self):
@@ -448,10 +461,8 @@ class PestanaDepuracion(QWidget):
                        f"{fecha_hora_local(v.ultimo_pago)[:10]})")
         anulados = f" (incluye {v.anulados} anulados)" if v.anulados else ""
         texto = (f"Se borrarían {v.pagos} pagos{periodo} por {pesos(v.monto_validos)}{anulados} "
-                 f"y {v.membresias} membresías ya terminadas.")
-        if v.pagos_conservados:
-            texto += (f"\nSe conservan {v.pagos_conservados} pagos de ese periodo porque son de "
-                      "la última membresía del cliente o de una que sigue vigente.")
+                 f"y {v.membresias} membresías antiguas ya terminadas.\n"
+                 "El vencimiento de los clientes no cambia.")
         self.vista.setText(texto)
         self.boton_borrar.setEnabled(True)
         return v
@@ -465,8 +476,9 @@ class PestanaDepuracion(QWidget):
             return None
         if not self._confirmar(
             self, "Borrar pagos",
-            f"Se borrarán {v.pagos} pagos hasta el {fecha(v.corte)}. Antes se hará una copia de "
-            "seguridad y un Excel. Esta acción no se puede deshacer desde el sistema "
+            f"Se borrarán {v.pagos} pagos hasta el {fecha(v.corte)}. El vencimiento de los "
+            "clientes no cambia, pero esos pagos ya no saldrán en el historial, la caja ni los "
+            "reportes. Antes se hará una copia de seguridad y un Excel. Esta acción no se puede deshacer desde el sistema "
             "(solo restaurando la copia). ¿Continuar?",
         ):
             return None

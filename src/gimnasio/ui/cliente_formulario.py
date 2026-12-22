@@ -99,9 +99,10 @@ class DialogoCliente(_DialogoBase):
                 self.mostrar_error(str(e))
             self.campo_codigo.setText(self.codigo_sugerido)
             self.ayuda_codigo.setText(
-                "Consecutivo sugerido. Puede escribir otro (por ejemplo, el de un cliente "
-                "antiguo) sin afectar el consecutivo." if self.puede_codigo
-                else "Consecutivo asignado automáticamente."
+                "Código sugerido (primero los que faltan, luego el consecutivo). Puede "
+                "escribir otro (por ejemplo, el de un cliente antiguo) sin afectar el "
+                "consecutivo." if self.puede_codigo
+                else "Código asignado automáticamente."
             )
         if not self.puede_codigo:
             self.campo_codigo.setReadOnly(True)

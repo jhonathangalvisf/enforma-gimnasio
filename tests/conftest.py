@@ -165,3 +165,13 @@ def dejar_saldo_antiguo(fabrica, pago_id: int, monto: int, usuario_id: int | Non
         if usuario_id is not None:  # quién cobró ese pago antiguo
             pago.usuario_id = usuario_id
         s.commit()
+
+
+@pytest.fixture
+def sin_codigos_ausentes(motor):
+    """Para pruebas del consecutivo de códigos: no se buscan códigos ausentes."""
+    from gimnasio.modelos import Config
+
+    with crear_fabrica_sesiones(motor)() as s:
+        s.merge(Config(clave="codigos_ausentes_hasta", valor="0"))
+        s.commit()
