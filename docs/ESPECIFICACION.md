@@ -35,7 +35,7 @@ Aplicación de escritorio para Windows, de un solo puesto (1 PC), sin nube, para
 | Importar datos del programa anterior | ✖ | ✔ (se puede repetir para actualizar, con copia previa) |
 | Ayuda | ✔ | ✔ |
 
-**Colaborador** (entrenadores y personal de apoyo, 22/12/2026): solo registra asistencias (Recepción y Asistencia) y consulta clientes uno a la vez, sin clave y con la ficha de solo lectura. No ve pagos ni valores, y no puede cobrar, renovar, inscribir, modificar, asignar casilleros, registrar invitados ni ver reportes, ni siquiera con la clave de un administrador. Un ingreso rechazado sí se puede autorizar con la clave de un administrador.
+**Colaborador** (entrenadores y personal de apoyo, 22/12/2026): solo registra asistencias (Recepción y Asistencia) y visitas de invitados, y consulta casilleros y clientes (uno a la vez, sin clave y con la ficha de solo lectura). No ve pagos ni valores, y no puede cobrar, renovar, inscribir, modificar, asignar ni liberar casilleros, ni ver reportes, ni siquiera con la clave de un administrador. Un ingreso rechazado sí se puede autorizar con la clave de un administrador.
 
 Los permisos se validan en la capa de servicios, no solo ocultando botones. La "clave de administrador" es el usuario y la contraseña de un administrador activo: el servicio entrega una autorización que vive en memoria, vence pronto y se gasta con la operación (un cobro; la inscripción y su primer cobro; o el módulo Pagos mientras esté abierto). Queda en la auditoría quién autorizó.
 

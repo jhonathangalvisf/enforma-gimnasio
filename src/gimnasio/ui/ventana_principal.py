@@ -56,7 +56,7 @@ MODULOS: tuple[Modulo, ...] = (
            "Registro, consulta y modificación de clientes con búsqueda instantánea."),
     Modulo("asistencia", "Asistencia", Permiso.REGISTRAR_ASISTENCIA,
            "Registro por código, historial y reportes de un cliente."),
-    Modulo("casilleros", "Casilleros", Permiso.ASIGNAR_CASILLERO,
+    Modulo("casilleros", "Casilleros", Permiso.VER_CASILLEROS,
            "Asignación, renovación, liberación e historial de casilleros."),
     Modulo("invitados", "Invitados", Permiso.REGISTRAR_INVITADOS,
            "Registro de invitados y conteo de visitas."),

@@ -12,8 +12,10 @@ from sqlalchemy.exc import IntegrityError
 from gimnasio.db.migraciones import configuracion_alembic
 from gimnasio.servicios.asistencia import REGISTRADO, FiltrosAsistencia
 from gimnasio.servicios.autorizaciones import PARA_PAGO
+from gimnasio.servicios.casilleros import FiltrosCasilleros
 from gimnasio.servicios.clientes import DatosCliente
 from gimnasio.servicios.errores import ErrorPermiso
+from gimnasio.servicios.invitados import DatosInvitado
 from gimnasio.servicios.pagos import DatosPago
 from gimnasio.servicios.permisos import PERMISOS_POR_ROL, ROL_COLABORADOR, Permiso
 from tests.conftest import CLAVE_PRUEBA
@@ -35,9 +37,10 @@ def cliente(servicios, admin, plan):
     return c
 
 
-def test_solo_tiene_tres_permisos():
+def test_permisos_del_rol():
     assert PERMISOS_POR_ROL[ROL_COLABORADOR] == {
-        Permiso.REGISTRAR_ASISTENCIA, Permiso.VER_CLIENTES, Permiso.AYUDA}
+        Permiso.REGISTRAR_ASISTENCIA, Permiso.VER_CLIENTES, Permiso.AYUDA,
+        Permiso.VER_CASILLEROS, Permiso.REGISTRAR_INVITADOS}
 
 
 def test_registra_asistencia_y_consulta(servicios, colaborador, cliente):
@@ -86,12 +89,44 @@ def test_no_puede_lo_demas(servicios, admin, colaborador, cliente):
         lambda: s.pagos.anular_pago(colaborador, pago.id, "Prueba"),
         lambda: s.alertas.crear(colaborador, cliente.id, "Hola", "info"),
         lambda: s.reportes.disponibles(colaborador),
-        lambda: s.invitados.buscar(colaborador, ""),
+        lambda: s.casilleros.listado(colaborador, "estado"),
+        lambda: s.casilleros.movimientos(colaborador, s.casilleros.hoy()),
         lambda: s.usuarios.listar(colaborador),
         lambda: s.configuracion.guardar(colaborador, {"dias_por_vencer": 3}),
     ):
         with pytest.raises(ErrorPermiso):
             accion()
+
+
+def test_consulta_casilleros_sin_manejarlos(servicios, admin, colaborador, cliente):
+    s = servicios.casilleros
+    [libre, ocupado] = [s.crear(admin, n, "mixto") for n in ("901", "902")]
+    s.asignar(admin, ocupado, cliente.id, pago=DatosPago(10_000, "efectivo"))
+    [fila] = s.listar(colaborador, FiltrosCasilleros(texto="902"))
+    assert fila.ocupado and fila.codigo == cliente.codigo
+    assert not fila.telefono and s.por_numero(admin, "902").telefono == "3100000001"
+    assert len(s.historial(colaborador, ocupado)) == 1
+    for accion in (
+        lambda: s.asignar(colaborador, libre, cliente.id),
+        lambda: s.renovar(colaborador, fila.asignacion_id),
+        lambda: s.cambiar(colaborador, fila.asignacion_id, libre),
+        lambda: s.liberar(colaborador, fila.asignacion_id, "Prueba"),
+    ):
+        with pytest.raises(ErrorPermiso):
+            accion()
+    assert s.por_numero(admin, "902").ocupado
+
+
+def test_registra_invitados_sin_corregirlos(servicios, colaborador, cliente):
+    s = servicios.invitados
+    datos = DatosInvitado("Iván Invitado", "778899", "")
+    ficha, nuevo = s.registrar(colaborador, datos)
+    r = s.registrar_visita(colaborador, ficha.id, cliente.id)
+    assert nuevo and r.registrada and r.ficha.total_visitas == 1
+    with pytest.raises(ErrorPermiso):
+        s.modificar(colaborador, ficha.id, datos)
+    with pytest.raises(ErrorPermiso):
+        s.eliminar_visita(colaborador, r.ficha.visitas[0].id, "Prueba")
 
 
 # --- migración 0014 -------------------------------------------------------------------
@@ -138,11 +173,41 @@ def ventana(servicios, colaborador, monkeypatch):
 
 
 def test_modulos_visibles(ventana):
-    assert ventana.modulos_visibles() == ["recepcion", "clientes", "asistencia", "ayuda"]
+    assert ventana.modulos_visibles() == [
+        "recepcion", "clientes", "asistencia", "casilleros", "invitados", "ayuda"]
     pestanas = ventana.pantalla_asistencia.pestanas
     assert [pestanas.tabText(i) for i in range(pestanas.count())] == [
         "Registrar ingreso", "Historial del cliente"]
     assert ventana.pantalla_asistencia.registros.boton_eliminar.isHidden()
+
+
+def test_pantallas_casilleros_e_invitados(ventana, servicios, admin, colaborador, cliente):
+    from gimnasio.ui.invitados import DialogoFichaInvitado
+
+    cid = servicios.casilleros.crear(admin, "902", "mixto")
+    servicios.casilleros.asignar(admin, cid, cliente.id, pago=DatosPago(10_000, "efectivo"))
+    ventana.ir_a("casilleros")
+    pantalla = ventana.pantalla_casilleros
+    p = pantalla.casilleros
+    p.actualizar()
+    assert pantalla.pestanas.count() == 1 and p.boton_historial.isVisible()
+    for b in (p.boton_por_codigo, p.boton_cambiar_codigo, p.boton_asignar, p.boton_renovar,
+              p.boton_cambiar, p.boton_liberar, p.boton_excel):
+        assert b.isHidden()
+    abiertas = []
+    pantalla.abrir_ficha.disconnect()
+    pantalla.abrir_ficha.connect(abiertas.append)
+    p.seleccionar("902")
+    p.accion_principal()  # doble clic: ficha, no renovar
+    assert abiertas == [cliente.id]
+    ventana.ir_a("invitados")
+    inv = ventana.pantalla_invitados.invitados
+    inv.documento.setText("778899")
+    inv.nombre.setText("Iván Invitado")
+    r = inv.registrar()
+    assert r.registrada
+    d = DialogoFichaInvitado(servicios, colaborador, r.ficha.id)
+    assert d.boton_editar.isHidden() and d.boton_eliminar.isHidden()
 
 
 def test_recepcion_sin_renovar(ventana, cliente):

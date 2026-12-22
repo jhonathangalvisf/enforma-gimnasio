@@ -10,6 +10,8 @@ Aquí se registran las personas que vienen al gimnasio **sin ser clientes**, por
 - El contador no se escribe a mano: el sistema cuenta las visitas registradas.
 - El administrador puede poner un **máximo de visitas al mes** por invitado en Configuración. Por defecto no hay límite (0).
 
+El **Colaborador** registra invitados y sus visitas; corregir datos o eliminar visitas lo hace Recepción o el administrador.
+
 ## Registrar una visita (solo con teclado)
 
 La pestaña **Registrar visita** muestra solo el cuadro con los datos del invitado: documento, nombre, teléfono e invitado por.

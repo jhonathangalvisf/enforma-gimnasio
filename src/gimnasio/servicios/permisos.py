@@ -20,8 +20,8 @@ DESCRIPCION_ROLES = {
     ROL_ADMIN: "Puede hacer todo.",
     ROL_RECEPCION: "Ingresos, casilleros, invitados y clientes. Para inscribir, renovar o "
                    "cobrar necesita la clave de un administrador cada vez.",
-    ROL_COLABORADOR: "Solo registra asistencias y consulta clientes. No puede cobrar, renovar, "
-                     "inscribir, modificar datos ni ver pagos.",
+    ROL_COLABORADOR: "Solo registra asistencias e invitados, y consulta clientes y casilleros. "
+                     "No puede cobrar, renovar, inscribir, modificar datos ni ver pagos.",
 }
 
 
@@ -40,6 +40,7 @@ class Permiso(str, Enum):
     ELIMINAR_ASISTENCIA_DEL_DIA = "eliminar_asistencia_del_dia"
     ELIMINAR_ASISTENCIA_CUALQUIERA = "eliminar_asistencia_cualquiera"
     GESTIONAR_ALERTAS = "gestionar_alertas"  # crear y resolver alertas manuales
+    VER_CASILLEROS = "ver_casilleros"  # consultar la lista y el historial
     ASIGNAR_CASILLERO = "asignar_casillero"
     LIBERAR_CASILLERO = "liberar_casillero"
     REGISTRAR_INVITADOS = "registrar_invitados"
@@ -62,6 +63,7 @@ _RECEPCION = frozenset({
     Permiso.REGISTRAR_PAGOS,
     Permiso.ELIMINAR_ASISTENCIA_DEL_DIA,
     Permiso.GESTIONAR_ALERTAS,
+    Permiso.VER_CASILLEROS,
     Permiso.ASIGNAR_CASILLERO,
     Permiso.LIBERAR_CASILLERO,
     Permiso.REGISTRAR_INVITADOS,
@@ -69,11 +71,14 @@ _RECEPCION = frozenset({
     Permiso.AYUDA,
 })
 
-# Decisión del dueño (22/12/2026): solo registrar asistencias y consultar clientes. Ni con
-# la clave de un administrador puede cobrar: para eso entra Recepción o el administrador.
+# Decisión del dueño (22/12/2026): registrar asistencias e invitados, y consultar
+# clientes y casilleros. Ni con la clave de un administrador puede cobrar: para eso entra
+# Recepción o el administrador.
 _COLABORADOR = frozenset({
     Permiso.REGISTRAR_ASISTENCIA,
     Permiso.VER_CLIENTES,
+    Permiso.VER_CASILLEROS,
+    Permiso.REGISTRAR_INVITADOS,
     Permiso.AYUDA,
 })
 

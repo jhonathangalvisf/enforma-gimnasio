@@ -1,14 +1,15 @@
 # Progreso
 
-## Rol Colaborador ✅ (22/12/2026, versión 1.1.18)
+## Rol Colaborador ✅ (22/12/2026, versiones 1.1.18 y 1.1.19)
 
 ### Qué pidió el dueño
 - Un usuario para entrenadores y colaboradores que solo pueda registrar asistencias y consultar clientes, sin poder cobrar ni renovar.
 
 ### Qué se hizo
-- Rol `colaborador` en `servicios/permisos.py` con tres permisos: registrar asistencia, ver clientes y ayuda. Los servicios rechazan lo demás, aunque un administrador escriba su clave.
+- Rol `colaborador` en `servicios/permisos.py` con cinco permisos: registrar asistencia, ver clientes, ver casilleros, registrar invitados y ayuda. Los servicios rechazan lo demás, aunque un administrador escriba su clave.
 - `obtener_ficha` no le entrega pagos, precios ni saldos (se quitan en el servicio, no solo en la pantalla).
-- Pantallas: ve Recepción, Clientes, Asistencia y Ayuda. Clientes es «Consultar cliente» (`PantallaConsultaClientes`): busca uno a la vez y abre la ficha de solo lectura, sin registrar ingresos. No aparecen los botones de renovar, modificar, casillero, alertas ni eliminar asistencias.
+- Pantallas: ve Recepción, Clientes, Asistencia, Casilleros, Invitados y Ayuda. Clientes es «Consultar cliente» (`PantallaConsultaClientes`): busca uno a la vez y abre la ficha de solo lectura, sin registrar ingresos. No aparecen los botones de renovar, modificar, casillero, alertas ni eliminar asistencias.
+- (1.1.19, pedido del dueño) Casilleros solo de consulta: permiso nuevo `VER_CASILLEROS`, sin botones de asignar, renovar, cambiar ni liberar, y sin la columna de teléfonos. Invitados: registra invitados y visitas; no corrige datos ni elimina visitas.
 - Al crear o editar un usuario, debajo del rol se explica qué puede hacer.
 - Migración 0014: el CHECK de `usuarios.rol` acepta el rol nuevo.
 - Pruebas en `test_colaborador.py`.
@@ -20,7 +21,7 @@
 - La migración corrige la definición en `sqlite_master`: volver a crear `usuarios` falla en una base en uso (foreign_keys=ON).
 
 ### Pendientes
-- Prueba del dueño con el instalador 1.1.18 (incluye la 1.1.17).
+- Prueba del dueño con el instalador 1.1.19 (incluye la 1.1.17).
 
 ## Borrar pagos antiguos conservando la vigencia ✅ (22/12/2026, versión 1.1.17)
 

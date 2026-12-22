@@ -9,7 +9,7 @@ Lo recomendado es **un usuario por persona**, para que en los recibos, la caja y
 | Rol | Qué puede hacer |
 |---|---|
 | **Recepción** | Registrar ingresos, casilleros (sin cobro), invitados y alertas. Reactivar clientes inactivos (sin clave). **Con la clave de un administrador, cada vez:** inscribir clientes, renovar membresías y registrar pagos (siempre completos; renovar pide la clave también al administrador), y abrir el módulo Pagos (su caja de hoy). Modificar solo los datos de contacto de los clientes. Ver los reportes del día. Eliminar asistencias y visitas solo de hoy. |
-| **Colaborador** | Solo registrar asistencias y consultar clientes, uno a la vez. No ve pagos ni valores, y no puede cobrar, renovar, inscribir, modificar datos, asignar casilleros ni registrar invitados, **ni siquiera con la clave de un administrador**. Es el rol recomendado para entrenadores. |
+| **Colaborador** | Solo registrar asistencias e invitados, y consultar clientes (uno a la vez) y casilleros. No ve pagos ni valores, y no puede cobrar, renovar, inscribir, modificar datos ni asignar o liberar casilleros, **ni siquiera con la clave de un administrador**. Es el rol recomendado para entrenadores. |
 | **Administrador** | Todo lo anterior y además: anular pagos y membresías, aplicar descuentos, activar e inactivar clientes, modificar todos los datos, ver todos los reportes y la caja de cualquier día, crear casilleros, y entrar a Configuración (parámetros, planes, usuarios y auditoría). |
 
 ## Crear un usuario

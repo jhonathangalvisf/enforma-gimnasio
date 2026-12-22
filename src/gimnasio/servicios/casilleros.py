@@ -844,7 +844,7 @@ class ServicioCasilleros:
     def por_numero(self, actual: UsuarioActual, numero: str) -> FilaCasillero | None:
         """El casillero con ese número (con o sin ceros a la izquierda: 15 = 015), con su
         ocupante si lo tiene. None si no existe."""
-        exigir(actual, Permiso.ASIGNAR_CASILLERO)
+        exigir(actual, Permiso.VER_CASILLEROS)
         texto = normalizar_numero(numero)
         buscado = texto.lstrip("0") or "0"
         for f in self.listar(actual, FiltrosCasilleros(texto=texto)):
@@ -856,7 +856,7 @@ class ServicioCasilleros:
         self, actual: UsuarioActual, filtros: FiltrosCasilleros | None = None
     ) -> list[FilaCasillero]:
         """Todos los casilleros con su ocupante, vencimiento y sugerencias (RF-L5)."""
-        exigir(actual, Permiso.ASIGNAR_CASILLERO)
+        exigir(actual, Permiso.VER_CASILLEROS)
         filtros = filtros or FiltrosCasilleros()
         hoy = self.hoy()
         with self._fabrica() as sesion:
@@ -887,7 +887,10 @@ class ServicioCasilleros:
 
         texto = " ".join(filtros.texto.split()).upper()
         resultado: list[FilaCasillero] = []
+        # Quien solo consulta no recibe los teléfonos de todos los ocupantes a la vez.
+        ver_telefono = actual.puede(Permiso.ASIGNAR_CASILLERO)
         for casillero, asignacion, cliente, fin, tel in filas_bd:
+            tel = tel if ver_telefono else None
             fila = self._fila(casillero, asignacion, cliente, fin, tel, hoy, dias_por_vencer,
                               limite)
             if not self._cumple(fila, filtros, texto):
@@ -920,7 +923,7 @@ class ServicioCasilleros:
 
     def historial(self, actual: UsuarioActual, casillero_id: int) -> list[FilaHistorial]:
         """De quién ha sido un casillero, lo más reciente primero."""
-        exigir(actual, Permiso.ASIGNAR_CASILLERO)
+        exigir(actual, Permiso.VER_CASILLEROS)
         with self._fabrica() as sesion:
             self._casillero(sesion, casillero_id)
             return self._historial(sesion, CasilleroAsignacion.casillero_id == casillero_id)
