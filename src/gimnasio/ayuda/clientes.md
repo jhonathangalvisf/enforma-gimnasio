@@ -10,6 +10,10 @@ El buscador de la barra superior (**Ctrl+K**) también pide la clave, porque mue
 
 En **Recepción** no cambia nada: al pasar el código se ve el cliente y su ficha con **F4** sin clave nueva.
 
+## Si usted es Colaborador
+
+Verá una pantalla más sencilla, **Consultar cliente**, que no pide clave: escriba el código, el nombre o la cédula, presione **Enter** y pulse **Ver ficha**. También puede usar **Ctrl+K**. La ficha es solo para consultar: no muestra pagos ni valores y no permite cambios. Consultar no registra ningún ingreso. El resto de esta página es para Recepción y el administrador.
+
 ## Cuántos clientes están al día
 
 Arriba de la lista hay una barra con los totales: **Al día** (vigentes y por vencer, es decir, con plan que no ha vencido), **Por vencer**, **Vencidos**, **Sin membresía**, **Inactivos** y el **Total**. Pulse cualquiera de ellos para ver solo esos clientes en la lista. Los totales se actualizan al registrar, modificar o renovar.

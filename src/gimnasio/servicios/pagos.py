@@ -811,7 +811,7 @@ class ServicioPagos:
 
     def saldo_cliente(self, actual: UsuarioActual, cliente_id: int) -> int:
         """Lo que el cliente debe en sus membresías activas (para el aviso de Recepción)."""
-        exigir(actual, Permiso.VER_CLIENTES)
+        exigir(actual, Permiso.REGISTRAR_PAGOS)
         with self._fabrica() as sesion:
             return saldo_pendiente_cliente(sesion, cliente_id)
 

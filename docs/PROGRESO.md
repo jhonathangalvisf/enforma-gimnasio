@@ -1,5 +1,27 @@
 # Progreso
 
+## Rol Colaborador ✅ (22/12/2026, versión 1.1.18)
+
+### Qué pidió el dueño
+- Un usuario para entrenadores y colaboradores que solo pueda registrar asistencias y consultar clientes, sin poder cobrar ni renovar.
+
+### Qué se hizo
+- Rol `colaborador` en `servicios/permisos.py` con tres permisos: registrar asistencia, ver clientes y ayuda. Los servicios rechazan lo demás, aunque un administrador escriba su clave.
+- `obtener_ficha` no le entrega pagos, precios ni saldos (se quitan en el servicio, no solo en la pantalla).
+- Pantallas: ve Recepción, Clientes, Asistencia y Ayuda. Clientes es «Consultar cliente» (`PantallaConsultaClientes`): busca uno a la vez y abre la ficha de solo lectura, sin registrar ingresos. No aparecen los botones de renovar, modificar, casillero, alertas ni eliminar asistencias.
+- Al crear o editar un usuario, debajo del rol se explica qué puede hacer.
+- Migración 0014: el CHECK de `usuarios.rol` acepta el rol nuevo.
+- Pruebas en `test_colaborador.py`.
+
+### Decisiones
+- La consulta del colaborador y su Ctrl+K no piden clave, porque el dueño pidió que pudiera consultar. La lista completa y los contadores siguen protegidos.
+- «Ingreso autorizado» (F3) sigue disponible porque exige la clave de un administrador.
+- La tarjeta de Recepción sigue avisando el saldo antiguo de un cliente, si lo tiene.
+- La migración corrige la definición en `sqlite_master`: volver a crear `usuarios` falla en una base en uso (foreign_keys=ON).
+
+### Pendientes
+- Prueba del dueño con el instalador 1.1.18 (incluye la 1.1.17).
+
 ## Borrar pagos antiguos conservando la vigencia ✅ (22/12/2026, versión 1.1.17)
 
 ### Qué reportó el dueño

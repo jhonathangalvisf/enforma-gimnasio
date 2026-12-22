@@ -88,7 +88,7 @@ class _Vigente:
 
 
 def necesita_autorizacion(actual: UsuarioActual) -> bool:
-    """Solo Recepción la necesita: el administrador ya tiene la clave."""
+    """Todos menos el administrador, que ya tiene la clave."""
     return actual is not None and actual.rol != ROL_ADMIN
 
 

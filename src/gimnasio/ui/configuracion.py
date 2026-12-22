@@ -17,7 +17,7 @@ from gimnasio.servicios.claves import LONGITUD_MINIMA
 from gimnasio.servicios.configuracion import LOGO_POR_DEFECTO, PARAMETROS
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio, ErrorValidacion
-from gimnasio.servicios.permisos import ROLES, UsuarioActual
+from gimnasio.servicios.permisos import DESCRIPCION_ROLES, ROLES, UsuarioActual
 from gimnasio.servicios.planes import DURACION_MAXIMA, DatosPlan
 from gimnasio.servicios.usuarios import DatosUsuario
 from gimnasio.ui.comunes import boton, celda as _celda, confirmar, etiqueta, mostrar_error
@@ -170,6 +170,12 @@ class DialogoUsuario(_DialogoBase):
         self.formulario.addRow("Nombre completo", self.campo_nombre)
         self.formulario.addRow("Usuario", self.campo_usuario)
         self.formulario.addRow("Rol", self.campo_rol)
+        self.descripcion_rol = etiqueta("", "textoSuave")
+        self.descripcion_rol.setWordWrap(True)
+        self.descripcion_rol.setMinimumHeight(56)  # que no salte al cambiar de rol
+        self.formulario.addRow("", self.descripcion_rol)
+        self.campo_rol.currentIndexChanged.connect(self._mostrar_descripcion_rol)
+        self._mostrar_descripcion_rol()
         self.campo_clave = self.campo_confirmar = None
         if not existente:
             self.campo_clave = campo_clave(f"mínimo {LONGITUD_MINIMA} caracteres")
@@ -186,6 +192,9 @@ class DialogoUsuario(_DialogoBase):
         self._botones.addWidget(guardar)
         cancelar.clicked.connect(self.reject)
         guardar.clicked.connect(self.guardar)
+
+    def _mostrar_descripcion_rol(self) -> None:
+        self.descripcion_rol.setText(DESCRIPCION_ROLES[self.campo_rol.currentData()])
 
     def guardar(self) -> None:
         nombre, usuario = self.campo_nombre.text(), self.campo_usuario.text()

@@ -18,7 +18,9 @@ from gimnasio.servicios.permisos import Permiso, UsuarioActual
 from gimnasio.servicios.sesion import ControlInactividad
 from gimnasio.servicios.errores import ErrorNegocio
 from gimnasio.ui.cliente_ficha import DialogoFicha
-from gimnasio.ui.clientes import DialogoElegirCliente, PantallaClientes
+from gimnasio.ui.clientes import (
+    DialogoElegirCliente, PantallaClientes, PantallaConsultaClientes,
+)
 from gimnasio.ui.comunes import (
     PilaPantallas, actualizar_fechas_de_hoy, ajustar_a_pantalla, boton, etiqueta, mostrar_error,
 )
@@ -270,6 +272,11 @@ class VentanaPrincipal(QMainWindow):
     def _crear_pantalla(self, modulo: Modulo) -> QWidget:
         if modulo.clave == "configuracion":
             return PantallaConfiguracion(self._servicios, self.actual)
+        if modulo.clave == "clientes" and not self.actual.puede(Permiso.REGISTRAR_CLIENTES):
+            # Colaborador: consulta de un cliente a la vez, sin la lista completa ni la clave.
+            consulta = PantallaConsultaClientes(self._servicios, self.actual)
+            consulta.abrir_ficha.connect(self.abrir_ficha)
+            return consulta
         if modulo.clave == "clientes":
             self.pantalla_clientes = PantallaClientes(self._servicios, self.actual)
             self.pantalla_clientes.abrir_ficha.connect(self.abrir_ficha)
@@ -395,7 +402,10 @@ class VentanaPrincipal(QMainWindow):
     def clave_para_buscar(self) -> bool:
         """La búsqueda de la barra superior muestra datos de clientes desde cualquier
         pantalla: pide la clave de un administrador cada vez, como el módulo Clientes
-        (salvo si ya se está dentro de Clientes con la clave puesta)."""
+        (salvo si ya se está dentro de Clientes con la clave puesta). El colaborador
+        consulta clientes sin clave: su ficha es de solo lectura y sin pagos."""
+        if not self.actual.puede(Permiso.REGISTRAR_CLIENTES):
+            return True
         from gimnasio.servicios.autorizaciones import PARA_MODULO_CLIENTES
         from gimnasio.ui.autorizacion import pedir_clave_siempre
 

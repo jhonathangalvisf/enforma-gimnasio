@@ -31,9 +31,10 @@ Si se equivoca varias veces seguidas (5 por defecto), el usuario queda **bloquea
 | [Copias de seguridad](tema:backups) | Copias cifradas, disco externo y restauración (solo administrador). |
 | Ayuda | Esta explicación. |
 
-## Los dos roles
+## Los tres roles
 
 - **Recepción:** registra ingresos, clientes, membresías, pagos, casilleros e invitados, y ve los reportes del día. No puede anular pagos, cambiar precios, borrar asistencias de días anteriores ni entrar a Configuración.
+- **Colaborador** (por ejemplo, un entrenador): solo registra ingresos y consulta clientes. No ve pagos ni puede cobrar, renovar, inscribir o modificar.
 - **Administrador:** puede hacer todo, incluidas las anulaciones, los descuentos, los reportes de ingresos, la configuración, los usuarios, la auditoría y las copias de seguridad.
 
 El sistema revisa los permisos cada vez que alguien hace algo. Si un usuario intenta una acción que no le corresponde, aparece un aviso y no se hace nada.

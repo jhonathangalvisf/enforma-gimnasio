@@ -13,7 +13,16 @@ from gimnasio.servicios.errores import ErrorPermiso
 
 ROL_ADMIN = "admin"
 ROL_RECEPCION = "recepcion"
-ROLES = {ROL_ADMIN: "Administrador", ROL_RECEPCION: "Recepción"}
+ROL_COLABORADOR = "colaborador"  # entrenadores y personal de apoyo
+ROLES = {ROL_ADMIN: "Administrador", ROL_RECEPCION: "Recepción",
+         ROL_COLABORADOR: "Colaborador"}
+DESCRIPCION_ROLES = {
+    ROL_ADMIN: "Puede hacer todo.",
+    ROL_RECEPCION: "Ingresos, casilleros, invitados y clientes. Para inscribir, renovar o "
+                   "cobrar necesita la clave de un administrador cada vez.",
+    ROL_COLABORADOR: "Solo registra asistencias y consulta clientes. No puede cobrar, renovar, "
+                     "inscribir, modificar datos ni ver pagos.",
+}
 
 
 class Permiso(str, Enum):
@@ -60,8 +69,17 @@ _RECEPCION = frozenset({
     Permiso.AYUDA,
 })
 
+# Decisión del dueño (22/12/2026): solo registrar asistencias y consultar clientes. Ni con
+# la clave de un administrador puede cobrar: para eso entra Recepción o el administrador.
+_COLABORADOR = frozenset({
+    Permiso.REGISTRAR_ASISTENCIA,
+    Permiso.VER_CLIENTES,
+    Permiso.AYUDA,
+})
+
 PERMISOS_POR_ROL: dict[str, frozenset[Permiso]] = {
     ROL_RECEPCION: _RECEPCION,
+    ROL_COLABORADOR: _COLABORADOR,
     ROL_ADMIN: frozenset(Permiso),
 }
 

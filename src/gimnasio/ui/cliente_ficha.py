@@ -251,7 +251,8 @@ class DialogoFicha(QDialog):
               for i, e in enumerate(f.emergencias, start=1)],
         ]), "Contactos")
         self.pestanas.addTab(self._pestana_membresias(f), f"Membresías ({len(f.membresias)})")
-        self.pestanas.addTab(self._pestana_pagos(f), f"Pagos ({len(f.pagos)})")
+        if self._actual.puede(Permiso.REGISTRAR_PAGOS):
+            self.pestanas.addTab(self._pestana_pagos(f), f"Pagos ({len(f.pagos)})")
         self.pestanas.addTab(_tabla_con(
             ["Fecha y hora", "Resultado", "Casillero", "Registró"],
             [[celda(fecha_hora_local(a.fecha_hora), orden=a.fecha_hora),
@@ -267,6 +268,7 @@ class DialogoFicha(QDialog):
         puede = self._actual.puede(Permiso.GESTIONAR_ALERTAS)
         for b in (self.boton_alerta, self.boton_resolver):
             b.setEnabled(puede)
+            b.setVisible(puede)
             barra.addWidget(b)
         barra.addStretch()
         self.boton_alerta.clicked.connect(self.nueva_alerta)
@@ -301,6 +303,7 @@ class DialogoFicha(QDialog):
             self._actual.puede(Permiso.LIBERAR_CASILLERO) and info is not None)
         for b in (self.boton_asignar_casillero, self.boton_renovar_casillero,
                   self.boton_cambiar_casillero, self.boton_liberar_casillero):
+            b.setVisible(puede_asignar)
             barra.addWidget(b)
         barra.addStretch()
         self.boton_asignar_casillero.clicked.connect(self.asignar_casillero)
@@ -324,7 +327,22 @@ class DialogoFicha(QDialog):
         pestana.layout().insertWidget(1, self.etiqueta_casillero)
         return pestana
 
+    def _pestana_membresias_consulta(self, f: FichaCliente) -> QWidget:
+        """Para quien solo consulta (colaborador): planes y fechas, sin valores ni botones."""
+        pestana = _tabla_con(
+            ["Plan", "Inicio", "Fin", "Estado"],
+            [[m.plan, celda(fecha(m.fecha_inicio), orden=m.fecha_inicio),
+              celda(fecha(m.fecha_fin), orden=m.fecha_fin),
+              "Anulada" if m.estado == "anulada" else "Activa"] for m in f.membresias],
+            "No tiene membresías registradas.", datos=[m.id for m in f.membresias],
+        )
+        self.tabla_membresias = getattr(pestana, "tabla", None)
+        return pestana
+
     def _pestana_membresias(self, f: FichaCliente) -> QWidget:
+        self.boton_renovar = None
+        if not self._actual.puede(Permiso.REGISTRAR_PAGOS):
+            return self._pestana_membresias_consulta(f)
         barra = QHBoxLayout()
         self.boton_renovar = boton("Renovar membresía (Ctrl+R)", principal=True)
         # Sin abonos: solo se ofrece pagar (completo) un saldo que quedó de antes.
@@ -449,6 +467,8 @@ class DialogoFicha(QDialog):
         self.boton_foto = boton("Cambiar foto…")
         fila.addWidget(self.boton_modificar)
         fila.addWidget(self.boton_foto)
+        for b in (self.boton_modificar, self.boton_foto):
+            b.setVisible(self._actual.puede(Permiso.MODIFICAR_CONTACTO_CLIENTE))
         self.boton_vigencia = None
         if self._actual.puede(Permiso.MODIFICAR_CLIENTE_COMPLETO):
             self.boton_vigencia = boton("Cambiar vigencia…")
@@ -512,7 +532,7 @@ class DialogoFicha(QDialog):
         self.pestanas.setCurrentIndex(indice)
 
     def renovar(self) -> None:
-        if not self.boton_renovar.isEnabled():
+        if self.boton_renovar is None or not self.boton_renovar.isEnabled():
             return
         from gimnasio.ui.pagos import renovar_con_clave
 

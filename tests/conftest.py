@@ -154,6 +154,15 @@ def recepcion(servicios, admin):
                          nombre_completo=datos.nombre_completo, rol=datos.rol)
 
 
+@pytest.fixture
+def colaborador(servicios, admin):
+    datos = servicios.usuarios.crear(admin, "Coco Entrenador", "coco", "colaborador", CLAVE_PRUEBA)
+    from gimnasio.servicios.permisos import UsuarioActual
+
+    return UsuarioActual(id=datos.id, usuario=datos.usuario,
+                         nombre_completo=datos.nombre_completo, rol=datos.rol)
+
+
 def dejar_saldo_antiguo(fabrica, pago_id: int, monto: int, usuario_id: int | None = None) -> None:
     """Simula un saldo que quedó de antes de quitar los abonos (27/11/2026): baja el
     monto de un pago ya guardado. Hoy el sistema solo acepta pagos completos."""

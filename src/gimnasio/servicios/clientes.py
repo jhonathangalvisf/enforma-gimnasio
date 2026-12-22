@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import secrets
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
@@ -913,6 +913,13 @@ class ServicioClientes:
                 ruta = self._carpeta_fotos() / cliente.foto_ruta
                 foto = ruta if ruta.exists() else None
             nacimiento = cliente.fecha_nacimiento
+            if not actual.puede(Permiso.REGISTRAR_PAGOS):
+                # El colaborador consulta al cliente, pero no recibe nada de dinero.
+                pagos = []
+                membresias = [
+                    replace(m, precio_pactado=0, pagado=0, motivo_descuento=None,
+                            motivo_anulacion=None) for m in membresias
+                ]
             return FichaCliente(
                 id=cliente.id, codigo=cliente.codigo, qr_token=cliente.qr_token,
                 tipo_documento=cliente.tipo_documento, documento=cliente.documento,

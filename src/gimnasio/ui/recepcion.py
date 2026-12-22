@@ -484,6 +484,10 @@ class PantallaRecepcion(QWidget):
 
     def renovar(self, autorizacion=None) -> None:
         r = self.ultimo
+        if not self._actual.puede(Permiso.REGISTRAR_PAGOS):
+            self._avisar("Su usuario no puede renovar ni cobrar. Avise a Recepción o al "
+                         "administrador.")
+            return
         if r is None or (self.tarjeta.boton_renovar.isHidden() and autorizacion is None):
             self._avisar("Primero digite o pase el código de un cliente activo; luego F2 "
                          "renueva su membresía.")
