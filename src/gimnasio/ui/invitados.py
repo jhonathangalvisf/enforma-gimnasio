@@ -187,6 +187,8 @@ class DialogoFichaInvitado(QDialog):
         botones.addStretch()
         botones.addWidget(cerrar)
         capa.addLayout(botones)
+        self.boton_editar.setVisible(actual.puede(Permiso.MODIFICAR_CONTACTO_CLIENTE))
+        self.boton_eliminar.setVisible(actual.puede(Permiso.ELIMINAR_ASISTENCIA_DEL_DIA))
         self.boton_editar.clicked.connect(self.editar)
         self.boton_eliminar.clicked.connect(self.eliminar)
         cerrar.clicked.connect(self.accept)
@@ -698,7 +700,8 @@ class PantallaInvitados(QWidget):
         if actual.puede(Permiso.REPORTES_BASICOS):
             self.reportes = PestanaReportesInvitados(servicios, actual)
             self.subpestanas.addTab(self.reportes, "Reportes por fechas")
-        self.pestanas.addTab(self.subpestanas, "Reportes")
+        self.pestanas.addTab(self.subpestanas,
+                             "Reportes" if self.reportes else "Invitados registrados")
         capa.addWidget(self.pestanas, 1)
 
         self._lista_vieja = True

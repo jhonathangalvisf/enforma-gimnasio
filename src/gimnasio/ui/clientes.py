@@ -29,7 +29,7 @@ from gimnasio.servicios.autorizaciones import PARA_MODULO_CLIENTES, Autorizacion
 from gimnasio.servicios.contenedor import Servicios
 from gimnasio.servicios.errores import ErrorNegocio, ErrorValidacion
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, puede_reactivar
-from gimnasio.ui.comunes import boton, etiqueta, mostrar_error
+from gimnasio.ui.comunes import boton, celda, etiqueta, mostrar_error, tabla
 
 TAMANO_PAGINA = 200
 ESPERA_BUSQUEDA_MS = 250
@@ -543,8 +543,9 @@ class PantallaClientes(QWidget):
             return False
         from gimnasio.ui.pagos import renovar_con_clave
 
+        # El módulo ya se abrió con la clave: no se vuelve a pedir (pedido del 18/12/2026).
         if renovar_con_clave(self, self._servicios, self._actual, fila.id,
-                             fila.nombre_completo):
+                             fila.nombre_completo, autorizacion_clientes=self.autorizacion):
             self.recargar()
             return True
         return False
@@ -655,6 +656,100 @@ class PantallaClientes(QWidget):
             return
         if DialogoCliente(self._servicios, self._actual, ficha, padre=self).exec():
             self.recargar()
+
+
+class PantallaConsultaClientes(QWidget):
+    """Módulo Clientes de quien solo consulta (colaborador): busca un cliente a la vez y
+    abre su ficha de solo lectura. No muestra la lista completa ni los contadores, que
+    siguen protegidos con la clave de un administrador, y por eso no la pide."""
+
+    abrir_ficha = Signal(int)
+    COLUMNAS = ("Código", "Cliente", "Documento", "Vence", "Vigencia", "Estado")
+    LIMITE = 20
+
+    def __init__(self, servicios: Servicios, actual: UsuarioActual):
+        super().__init__()
+        self._servicios, self._actual = servicios, actual
+        capa = QVBoxLayout(self)
+        capa.setContentsMargins(24, 20, 24, 20)
+        capa.setSpacing(10)
+        capa.addWidget(etiqueta("Consultar cliente", "tituloPantalla"))
+        capa.addWidget(etiqueta(
+            "Escriba el código, el nombre o la cédula y presione Enter. Aquí solo se "
+            "consulta: no se registra ningún ingreso.", "textoSuave"))
+        fila = QHBoxLayout()
+        self.campo_busqueda = QLineEdit()
+        self.campo_busqueda.setPlaceholderText("Código, nombre, apellido, documento o teléfono")
+        self.campo_busqueda.setClearButtonEnabled(True)
+        self.boton_buscar = boton("Buscar", principal=True)
+        self.boton_ficha = boton("Ver ficha")
+        fila.addWidget(self.campo_busqueda, 1)
+        fila.addWidget(self.boton_buscar)
+        fila.addWidget(self.boton_ficha)
+        capa.addLayout(fila)
+        self.mensaje = etiqueta("", "textoSuave")
+        capa.addWidget(self.mensaje)
+        self.tabla = tabla(list(self.COLUMNAS))
+        capa.addWidget(self.tabla, 1)
+        self.campo_busqueda.returnPressed.connect(self.buscar)
+        self.boton_buscar.clicked.connect(self.buscar)
+        self.boton_ficha.clicked.connect(self.ver_ficha)
+        self.tabla.activated.connect(lambda _: self.ver_ficha())
+
+    def buscar(self) -> int:
+        """Muestra los clientes que coinciden y devuelve cuántos son."""
+        texto = self.campo_busqueda.text().strip()
+        self.tabla.setRowCount(0)
+        if not texto:
+            self.mensaje.setText("Escriba el código, el nombre o la cédula del cliente.")
+            return 0
+        try:
+            filas = self._servicios.clientes.buscar_rapido(self._actual, texto,
+                                                           limite=self.LIMITE)
+        except ErrorNegocio as e:
+            mostrar_error(self, e)
+            return 0
+        self.tabla.setSortingEnabled(False)
+        self.tabla.setRowCount(len(filas))
+        for i, f in enumerate(filas):
+            for j, item in enumerate((
+                celda(f.codigo, dato=f.id), celda(f.nombre_completo),
+                celda(f"{f.tipo_documento} {f.documento}"),
+                celda(fecha(f.fecha_fin) if f.fecha_fin else "", orden=f.fecha_fin),
+                celda(texto_vigencia(f.vigencia, f.dias_restantes)),
+                celda(ESTADOS.get(f.estado, f.estado)),
+            )):
+                self.tabla.setItem(i, j, item)
+        # Se conserva el orden de la búsqueda hasta que se haga clic en una columna.
+        self.tabla.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.tabla.setSortingEnabled(True)
+        if not filas:
+            self.mensaje.setText(f"No se encontró ningún cliente con «{texto}».")
+            return 0
+        self.tabla.selectRow(0)
+        if len(filas) == self.LIMITE:
+            self.mensaje.setText(f"Se muestran los primeros {self.LIMITE}. Escriba más datos "
+                                 "para encontrar al cliente.")
+        else:
+            self.mensaje.setText("Doble clic o «Ver ficha» para ver sus datos.")
+        return len(filas)
+
+    def ver_ficha(self) -> None:
+        filas = self.tabla.selectionModel().selectedRows()
+        if filas:
+            self.abrir_ficha.emit(
+                self.tabla.item(filas[0].row(), 0).data(Qt.ItemDataRole.UserRole))
+
+    def showEvent(self, evento) -> None:  # noqa: N802 (nombre de Qt)
+        super().showEvent(evento)
+        QTimer.singleShot(0, self.campo_busqueda.setFocus)
+
+    def hideEvent(self, evento) -> None:  # noqa: N802 (nombre de Qt)
+        """Al salir se borra lo consultado: no queda a la vista de otra persona."""
+        super().hideEvent(evento)
+        self.campo_busqueda.clear()
+        self.tabla.setRowCount(0)
+        self.mensaje.setText("")
 
 
 class DialogoElegirCliente(QDialog):

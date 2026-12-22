@@ -1,5 +1,78 @@
 # Progreso
 
+## Rol Colaborador ✅ (22/12/2026, versiones 1.1.18 y 1.1.19)
+
+### Qué pidió el dueño
+- Un usuario para entrenadores y colaboradores que solo pueda registrar asistencias y consultar clientes, sin poder cobrar ni renovar.
+
+### Qué se hizo
+- Rol `colaborador` en `servicios/permisos.py` con cinco permisos: registrar asistencia, ver clientes, ver casilleros, registrar invitados y ayuda. Los servicios rechazan lo demás, aunque un administrador escriba su clave.
+- `obtener_ficha` no le entrega pagos, precios ni saldos (se quitan en el servicio, no solo en la pantalla).
+- Pantallas: ve Recepción, Clientes, Asistencia, Casilleros, Invitados y Ayuda. Clientes es «Consultar cliente» (`PantallaConsultaClientes`): busca uno a la vez y abre la ficha de solo lectura, sin registrar ingresos. No aparecen los botones de renovar, modificar, casillero, alertas ni eliminar asistencias.
+- (1.1.19, pedido del dueño) Casilleros solo de consulta: permiso nuevo `VER_CASILLEROS`, sin botones de asignar, renovar, cambiar ni liberar, y sin la columna de teléfonos. Invitados: registra invitados y visitas; no corrige datos ni elimina visitas.
+- Al crear o editar un usuario, debajo del rol se explica qué puede hacer.
+- Migración 0014: el CHECK de `usuarios.rol` acepta el rol nuevo.
+- Pruebas en `test_colaborador.py`.
+
+### Decisiones
+- La consulta del colaborador y su Ctrl+K no piden clave, porque el dueño pidió que pudiera consultar. La lista completa y los contadores siguen protegidos.
+- «Ingreso autorizado» (F3) sigue disponible porque exige la clave de un administrador.
+- La tarjeta de Recepción sigue avisando el saldo antiguo de un cliente, si lo tiene.
+- La migración corrige la definición en `sqlite_master`: volver a crear `usuarios` falla en una base en uso (foreign_keys=ON).
+
+### Pendientes
+- Prueba del dueño con el instalador 1.1.19 (incluye la 1.1.17).
+
+## Borrar pagos antiguos conservando la vigencia ✅ (22/12/2026, versión 1.1.17)
+
+### Qué reportó el dueño
+- En Pagos → Borrar pagos → Hasta una fecha no salían los pagos de prueba del 18 y 21 de diciembre; con la fecha de este año avisaba que borraría pagos, pero seguían en el historial del cliente.
+
+### Causas
+- La fecha propuesta era la de hace un año (22/12/2025).
+- Se conservaban la última membresía de cada cliente **y sus pagos**, así que los pagos recientes nunca se borraban.
+
+### Qué se hizo
+- Ahora se borran **todos** los pagos hasta la fecha elegida. Se conservan la última membresía de cada cliente y las que terminan después del corte: el vencimiento no cambia.
+- Columna nueva `membresias.pagado_borrado` (migración 0013): valor de los pagos válidos que se borraron. Cuenta como pagado en la ficha, el recibo y el reporte de morosos, para no mostrar un saldo pendiente falso.
+- La fecha propuesta es ayer y se pone al día cada vez que se entra al apartado. Los textos y la confirmación dicen que el vencimiento no cambia y que esos pagos salen del historial, la caja y los reportes.
+- Ayuda de Pagos y RN-07 actualizadas. Pruebas nuevas en `test_consulta_depuracion_pagos.py` y `test_ui_pagos_consulta.py`.
+
+### Decisiones
+- Elegida por el dueño (22/12/2026): borrar los pagos y conservar la vigencia. Reemplaza la regla de no borrar los pagos de la última membresía.
+- Los pagos de hoy siguen sin borrarse aquí: se anulan. «De un cliente» no cambia: ahí se borra también la mensualidad.
+- La migración usa ALTER TABLE directo: el modo por lotes de Alembic falla si ya hay pagos (foreign_keys=ON).
+
+### Pendientes
+- Prueba del dueño con el instalador 1.1.17.
+
+## Anular el pago de una renovación devuelve la vigencia anterior ✅ (18/12/2026, versiones 1.1.15 y 1.1.16)
+
+### Qué reportó el dueño
+- Al anular el pago de una renovación mal hecha, el cliente quedaba con la vigencia nueva (como si hubiera pagado) y con un aviso de "saldo pendiente" por el valor del plan.
+
+### Qué se hizo
+- `ServicioPagos.anular_pago` ahora devuelve `PagoAnulado`. Si el pago es de una mensualidad y esta se queda sin pagos válidos, la mensualidad también se anula (motivo «Pago R-xxxxxx anulado: …», auditoría `membresia_anulada` con `por_pago_anulado` y `vigencia_vuelve_a`). Como la vigencia se calcula con la última membresía activa, vuelve sola a la anterior y desaparece el saldo falso.
+- Si el pago es de una renovación de casillero y el casillero sigue con el vencimiento de esa renovación, vuelve al vencimiento anterior (sacado de la auditoría `casillero_renovado` del mismo recibo) y queda auditado como `casillero_vencimiento_corregido`.
+- La ficha y la pantalla Pagos avisan al anular con qué fecha quedó el cliente (`comunes.informar`, aviso que no bloquea).
+- Ayuda de Pagos actualizada. Pruebas nuevas en `test_pagos.py`, `test_mensualidad_casillero.py` y `test_ui_pagos.py`.
+
+- **Recibo sin guardar archivos (mismo PR):** al registrar un pago el recibo va directo a la impresora sin crear un PDF. Si la predeterminada de Windows es una impresora que guarda archivos («Microsoft Print to PDF», XPS, OneNote, Fax) ya no se usa, porque abría «Guardar resultado de impresión» y fallaba por permisos: solo se avisa que no se imprimió y que el pago quedó guardado. «Ver recibo» crea el PDF en la carpeta temporal de Windows, no en la carpeta de datos.
+- **Fecha de hoy con el programa abierto varios días (mismo PR):** las pantallas se crean una vez al iniciar sesión, así que sus campos de fecha se quedaban en el día en que se abrió el programa (p. ej. el cierre de caja de Recepción seguía en el día anterior). La ventana principal revisa cada minuto y al cambiar de módulo si cambió el día; si cambió, los campos de fecha que mostraban «hoy» pasan al nuevo día (los que el usuario cambió a otra fecha se quedan) y se refresca la lista de Recepción (`comunes.actualizar_fechas_de_hoy`).
+- **Renovar dentro de Clientes sin volver a pedir la clave (mismo PR, pedido del 18/12):** si el módulo de Clientes ya se abrió con la clave, «Renovar membresía» (lista o ficha abierta desde ahí) no la pide otra vez. `ServicioAutorizaciones.derivar` saca una autorización de pago de un solo uso de la del módulo (solo esa combinación, `DERIVABLES`). En Recepción, Asistencia y la ficha abierta desde Recepción se sigue pidiendo cada vez. Al salir del módulo la autorización se olvida.
+- **Códigos ausentes primero (mismo PR, pedido del 18/12):** al inscribir se sugiere el menor código que nadie tiene entre 1 y el parámetro «codigos_ausentes_hasta» (por defecto 9833, el dueño lo pidió así; 0 = apagado). Dar un código ausente no mueve el consecutivo; cuando no falta ninguno sigue el consecutivo de siempre. Sin migración (es un parámetro de `config`).
+- **Fecha al volver a abrir Enforma:** abrirlo otra vez estando abierto solo trae al frente la ventana existente (instancia única), por eso seguía mostrando el día anterior. La revisión del cambio de día también se hace al activar la ventana.
+- (1.1.16) Borrar pagos → De un cliente: la lista de pagos tiene altura mínima de 6 filas (en el PC del dueño quedaba de una fila).
+- Revisado: Borrar pagos → Hasta una fecha nunca borra la última membresía de cada cliente, así la vigencia no cambia; se reforzó la prueba.
+
+### Decisiones
+- Si la membresía tiene otro pago válido (saldos de cuando se recibían abonos), solo se anula ese pago y la membresía sigue.
+- El pago de un casillero recién asignado no cambia la fecha del casillero (no hay una anterior); se corrige o libera a mano.
+- Sin migración.
+
+### Pendientes
+- Ninguno.
+
 ## Vencimiento editable al renovar ✅ (17/12/2026, versión 1.1.14)
 
 ### Qué pidió el dueño

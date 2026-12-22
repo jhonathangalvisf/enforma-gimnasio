@@ -35,6 +35,7 @@ class Membresia(Base):
         CheckConstraint("estado IN ('activa','anulada')", name="estado"),
         CheckConstraint("fecha_fin >= fecha_inicio", name="fechas"),
         CheckConstraint("precio_pactado >= 0", name="precio_no_negativo"),
+        CheckConstraint("pagado_borrado >= 0", name="pagado_borrado_no_negativo"),
         CheckConstraint(
             "estado = 'activa' OR (motivo_anulacion IS NOT NULL AND trim(motivo_anulacion) <> '')",
             name="motivo_anulacion",
@@ -49,6 +50,8 @@ class Membresia(Base):
     fecha_inicio: Mapped[date] = mapped_column(Date)
     fecha_fin: Mapped[date] = mapped_column(Date)
     precio_pactado: Mapped[int] = mapped_column(Integer)
+    # Valor de sus pagos válidos que el dueño borró por antiguos: cuenta como pagado.
+    pagado_borrado: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     estado: Mapped[str] = mapped_column(String(8), default="activa", server_default="activa")
     motivo_descuento: Mapped[str | None] = mapped_column(String(200))
     creado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))

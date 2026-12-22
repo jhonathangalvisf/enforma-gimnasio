@@ -114,3 +114,30 @@ def test_tablas_ordenadas_por_defecto(qapp, servicios, admin, recepcion, reloj):
     p.auditoria.hasta.setDate(QDate(2027, 1, 31))
     p.auditoria.buscar()
     assert p.auditoria.tabla.item(0, 2).text() == "Cierre de sesión"
+
+
+def test_al_cambiar_el_dia_las_fechas_de_hoy_se_actualizan(qapp, servicios, admin, reloj):
+    """El programa queda abierto de un día para otro: los campos que mostraban «hoy»
+    pasan al nuevo día; los que el usuario cambió a otra fecha se quedan."""
+    v = VentanaPrincipal(servicios, admin)
+    ayer = servicios.clientes.hoy()
+    q_ayer = QDate(ayer.year, ayer.month, ayer.day)
+    campos = [c for c in v.pantallas.findChildren(QtWidgets.QDateEdit) if c.date() == q_ayer]
+    assert campos  # Pagos, Casilleros, Reportes, Asistencia... arrancan en «hoy»
+    elegido = campos[0]
+    elegido.setDate(q_ayer.addDays(-3))  # el usuario eligió otra fecha
+    assert not v.revisar_cambio_de_dia()  # mismo día: nada cambia
+
+    reloj.avanzar(days=1)
+    assert v.revisar_cambio_de_dia()
+    nuevo = q_ayer.addDays(1)
+    for campo in campos[1:]:
+        assert campo.date() == nuevo
+    assert elegido.date() == q_ayer.addDays(-3)
+    assert not [c for c in v.pantallas.findChildren(QtWidgets.QDateEdit) if c.date() == q_ayer]
+    assert v.pantalla_pagos.campo_dia.date() == nuevo
+    # También se revisa al cambiar de módulo (p. ej. al despertar el computador).
+    reloj.avanzar(days=1)
+    v.ir_a("pagos")
+    assert v.pantalla_pagos.campo_dia.date() == nuevo.addDays(1)
+    v.close()

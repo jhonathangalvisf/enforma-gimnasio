@@ -1018,13 +1018,15 @@ class _Agregado:
 
 
 def _pagado_membresia():
-    """Lo pagado (sin anulados) de la membresía de la fila. Usa ix_pagos_membresia_id."""
-    return (
+    """Lo pagado de la membresía de la fila (sin anulados, con lo borrado por antiguo).
+    Usa ix_pagos_membresia_id."""
+    pagos = (
         select(func.coalesce(func.sum(Pago.monto), 0))
         .where(Pago.membresia_id == Membresia.id, Pago.anulado.is_(False))
         .correlate(Membresia)
         .scalar_subquery()
     )
+    return pagos + Membresia.pagado_borrado
 
 
 def _es_renovacion():

@@ -110,6 +110,7 @@ def test_cambiar_vigencia_sin_membresia_escoge_mensual(servicios, admin, planes)
 
 def _volver_a_0011(motor):
     with motor.begin() as c:
+        c.execute(text("ALTER TABLE membresias DROP COLUMN pagado_borrado"))  # de la 0013
         c.execute(text("UPDATE alembic_version SET version_num = '0011'"))
 
 

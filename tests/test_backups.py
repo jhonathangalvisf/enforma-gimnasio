@@ -54,7 +54,7 @@ def test_ida_y_vuelta_crear_cifrar_restaurar_comparar(con_datos, admin, motor, t
     assert crudo.startswith(cifrado.MAGICO)
     assert b"Valentina" not in crudo and b"SQLite format" not in crudo  # va cifrado
     encabezado = cifrado.leer_encabezado(ruta)
-    assert encabezado.get("tipo") == "manual" and encabezado.get("revision") == "0012"
+    assert encabezado.get("tipo") == "manual" and encabezado.get("revision") == "0014"
 
     destino = tmp_path / "verificacion"
     destino.mkdir()
@@ -340,7 +340,7 @@ def test_restaurar_vuelve_al_estado_de_la_copia(con_datos, admin, motor, sesion,
     assert sorted(p.name for p in (tmp_path / "fotos").iterdir()) == ["000001.png"]
     with motor.connect() as c:
         assert c.execute(text("PRAGMA integrity_check")).scalar_one() == "ok"
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0012"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0014"
 
     # Hubo copia "antes de restaurar" con el estado previo (4 clientes).
     [previa] = list((tmp_path / "backups" / CARPETA_SEGURIDAD).glob("*.enfbak"))
@@ -390,6 +390,7 @@ def test_restaurar_copia_vieja_actualiza_el_esquema(con_datos, admin, motor, tmp
         c.execute("DROP INDEX ix_pagos_consecutivo_concepto")  # como antes de la 0008
         c.execute("CREATE UNIQUE INDEX ix_pagos_consecutivo ON pagos (consecutivo)")
         c.execute("ALTER TABLE invitados DROP COLUMN visitas_anteriores")  # antes de la 0009
+        c.execute("ALTER TABLE membresias DROP COLUMN pagado_borrado")  # antes de la 0013
         c.execute("UPDATE alembic_version SET version_num = '0006'")
     contenido, resumen = paquete.crear_paquete(base_vieja, vieja)
     archivo = vieja / "vieja.enfbak"
@@ -398,7 +399,7 @@ def test_restaurar_copia_vieja_actualiza_el_esquema(con_datos, admin, motor, tmp
         "revision": resumen.revision}))
     con_datos.backups.restaurar(admin, archivo, CLAVE)
     with motor.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0012"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0014"
 
 
 def test_restaurar_rechaza_usuario_desactivado(con_datos, admin, servicios):

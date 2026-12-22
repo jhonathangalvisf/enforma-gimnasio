@@ -11,6 +11,10 @@ Aquí se manejan los casilleros: a quién se le asigna cada uno, hasta cuándo e
 - Si alguien ya tenía un casillero de la otra zona, lo conserva: en la lista su zona sale **en rojo**. Con la situación **Ocupado fuera de su zona** se ven todos; use **Cambiar de casillero…** para pasarlo a uno de su zona.
 - Un casillero **nunca se libera solo**: el sistema sugiere cuáles liberar y una persona lo confirma.
 
+## Si usted es Colaborador
+
+Puede **consultar** qué casilleros están libres u ocupados, por quién y hasta cuándo están pagados, y ver su **Historial**. Con doble clic en uno ocupado se abre la ficha del cliente. Asignar, renovar, cambiar y liberar lo hace Recepción o el administrador.
+
 ## La pantalla Casilleros
 
 Arriba se ven los totales: **disponibles, ocupados, en mantenimiento, vencidos y sugeridos para liberar**. Debajo, la lista con filtros por estado, zona, sexo de quien lo ocupa y situación (casillero vencido, casillero por vencer, membresía del cliente vencida, sugerido liberar u ocupado fuera de su zona). Puede buscar por número de casillero, código o nombre del cliente.

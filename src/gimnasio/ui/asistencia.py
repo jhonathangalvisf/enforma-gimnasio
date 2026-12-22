@@ -162,6 +162,8 @@ class PestanaRegistros(QWidget):
         abajo.addWidget(self.total, 1)
         self.boton_eliminar = boton("Eliminar registro…")
         abajo.addWidget(self.boton_eliminar)
+        self.boton_eliminar.setVisible(
+            actual.puede(Permiso.ELIMINAR_ASISTENCIA_DEL_DIA))
         capa.addLayout(abajo)
 
         self.boton_consultar.clicked.connect(self.consultar)
@@ -363,13 +365,17 @@ class PantallaAsistencia(QWidget):
         capa.addWidget(etiqueta(
             "Registra el ingreso de un cliente por su código y consulta su historial o su "
             "reporte. Nada se carga hasta que usted lo pide. Los reportes de todos los "
-            "clientes están en el módulo Reportes.", "textoSuave"))
+            "clientes están en el módulo Reportes." if actual.puede(Permiso.REPORTES_BASICOS)
+            else "Registra el ingreso de un cliente por su código y consulta su historial.",
+            "textoSuave"))
         self.pestanas = QTabWidget()
         self.ingreso = PestanaIngreso(servicios, actual)
         self.registros = PestanaRegistros(servicios, actual)
-        self.reportes = PestanaReportes(servicios, actual)
+        self.reportes = (PestanaReportes(servicios, actual)
+                         if actual.puede(Permiso.REPORTES_BASICOS) else None)
         self.pestanas.addTab(self.ingreso, "Registrar ingreso")
         self.pestanas.addTab(self.registros, "Historial del cliente")
-        self.pestanas.addTab(self.reportes, "Reportes del cliente")
+        if self.reportes is not None:
+            self.pestanas.addTab(self.reportes, "Reportes del cliente")
         capa.addWidget(self.pestanas, 1)
         self.ingreso.abrir_ficha.connect(self.abrir_ficha.emit)

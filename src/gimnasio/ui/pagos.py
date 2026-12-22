@@ -30,7 +30,7 @@ from gimnasio.servicios.autorizaciones import (
 from gimnasio.ui.autorizacion import (
     asegurar_autorizacion, olvidar_autorizacion_si_falla, pedir_clave_siempre,
 )
-from gimnasio.ui.comunes import boton, celda, etiqueta, mostrar_error, tabla
+from gimnasio.ui.comunes import boton, celda, etiqueta, informar, mostrar_error, tabla
 from gimnasio.ui.dialogos import _DialogoBase
 
 LOCAL_CO = QLocale(QLocale.Language.Spanish, QLocale.Country.Colombia)
@@ -69,24 +69,38 @@ def abrir_archivo(ruta: Path) -> None:
 def abrir_recibo(padre: QWidget, servicios: Servicios, actual: UsuarioActual, pago_id: int,
                  abrir: Callable[[Path], None] | None = None,
                  imprimir: bool = False) -> Path | None:
-    """Genera el PDF del recibo (queda guardado en la carpeta de recibos) y lo abre.
+    """Muestra el recibo en PDF (archivo temporal, no se guarda una copia permanente).
 
     Con `imprimir` (al guardar un pago) el recibo va directo a la impresora
-    predeterminada, sin abrir el PDF. Si no se puede imprimir se avisa y se abre el PDF
-    para imprimirlo a mano. Un `abrir` distinto del visor de Windows (las pruebas)
-    recibe la ruta del PDF en lugar de imprimir."""
+    predeterminada, sin crear ni abrir el PDF. Si no hay impresora de papel (ninguna, o
+    una que guarda archivos como «Microsoft Print to PDF») solo se avisa: el pago ya
+    quedó en el historial. Si la impresora no respondió se avisa y se abre el PDF para
+    imprimirlo a mano. Un `abrir` distinto del visor de Windows (las pruebas) recibe la
+    ruta del PDF en lugar de imprimir."""
+    from gimnasio.reportes.recibo_impresion import SinImpresoraDeRecibos
+
+    if imprimir and abrir in (None, abrir_archivo):
+        try:
+            servicios.pagos.imprimir_recibo(actual, pago_id)
+            return None
+        except SinImpresoraDeRecibos as e:
+            informar(padre, "Recibo no impreso",
+                     f"{e}\n\nEl pago quedó guardado. El recibo se puede ver o imprimir "
+                     "después desde la ficha del cliente (pestaña Pagos → Ver recibo).")
+            return None
+        except ErrorNegocio as e:
+            mostrar_error(padre, ErrorNegocio(
+                f"No se pudo imprimir el recibo. {e}\n\nSe abre el recibo para imprimirlo a mano."))
     try:
         ruta = servicios.pagos.generar_recibo(actual, pago_id)
     except ErrorNegocio as e:
         mostrar_error(padre, e)
         return None
-    if imprimir and abrir in (None, abrir_archivo):
-        try:
-            servicios.pagos.imprimir_recibo(actual, pago_id)
-            return ruta
-        except ErrorNegocio as e:
-            mostrar_error(padre, ErrorNegocio(
-                f"No se pudo imprimir el recibo. {e}\n\nSe abre el recibo para imprimirlo a mano."))
+    except OSError:
+        mostrar_error(padre, ErrorNegocio(
+            "No se pudo crear el archivo del recibo. Cierre el recibo si está abierto "
+            "e intente de nuevo."))
+        return None
     (abrir or abrir_archivo)(ruta)
     return ruta
 
@@ -458,15 +472,25 @@ def renovar_con_clave(padre: QWidget | None, servicios: Servicios, actual: Usuar
                       cliente_id: int, nombre_cliente: str = "",
                       abrir: Callable[[Path], None] | None = None,
                       autorizacion: Autorizacion | None = None,
-                      titulo: str = "Renovar membresía") -> bool:
+                      titulo: str = "Renovar membresía",
+                      autorizacion_clientes: Autorizacion | None = None) -> bool:
     """Renovar (o pagar la mensualidad) desde Recepción, la lista de Clientes o la ficha.
 
     Regla del dueño (02/12/2026): antes de abrir la ventana se pide **siempre** la clave
     de un administrador, también si quien trabaja es administrador. Esa misma clave
     sirve para el cobro (no se pide dos veces). Si ya viene una autorización (p. ej. la
-    de activar al cliente) no se vuelve a pedir. Devuelve True si quedó registrada."""
+    de activar al cliente) no se vuelve a pedir. Devuelve True si quedó registrada.
+
+    Pedido del dueño (18/12/2026): dentro del módulo de Clientes, ya abierto con la clave
+    (`autorizacion_clientes`), no se vuelve a pedir: se usa esa misma autorización."""
     propia = autorizacion is None
-    if propia:
+    if propia and autorizacion_clientes is not None:
+        try:
+            autorizacion = servicios.autorizaciones.derivar(
+                actual, autorizacion_clientes, PARA_PAGO)
+        except ErrorNegocio:
+            autorizacion = None  # el módulo se cerró o venció: se pide la clave
+    if autorizacion is None:
         ok, autorizacion = pedir_clave_siempre(padre, servicios, actual, PARA_PAGO)
         if not ok:
             return False
@@ -811,12 +835,15 @@ class PantallaPagos(QWidget):
             return
         fila = next(f for f in self.cierre.filas if f.pago_id == pago_id)
         motivo = self._pedir(self, "Anular pago",
-                             f"Motivo para anular el recibo {fila.recibo} por {pesos(fila.monto)}:")
+                             f"Motivo para anular el recibo {fila.recibo} por {pesos(fila.monto)}.\n"
+                             "Si es el pago de una renovación, la vigencia vuelve a la "
+                             "fecha anterior:")
         if motivo is None:
             return
         try:
-            self._servicios.pagos.anular_pago(self._actual, pago_id, motivo)
+            anulado = self._servicios.pagos.anular_pago(self._actual, pago_id, motivo)
         except ErrorNegocio as e:
             mostrar_error(self, e)
             return
         self.actualizar()
+        informar(self, "Pago anulado", anulado.mensaje)

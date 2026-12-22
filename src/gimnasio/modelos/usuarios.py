@@ -13,7 +13,7 @@ class Usuario(Base):
 
     __tablename__ = "usuarios"
     __table_args__ = (
-        CheckConstraint("rol IN ('admin','recepcion')", name="rol"),
+        CheckConstraint("rol IN ('admin','recepcion','colaborador')", name="rol"),
         CheckConstraint("intentos_fallidos >= 0", name="intentos_fallidos"),
         Index("ix_usuarios_usuario", "usuario", unique=True),
     )
@@ -22,7 +22,7 @@ class Usuario(Base):
     nombre_completo: Mapped[str] = mapped_column(String(120))
     usuario: Mapped[str] = mapped_column(String(40))
     hash_clave: Mapped[str] = mapped_column(String(255))
-    rol: Mapped[str] = mapped_column(String(10))
+    rol: Mapped[str] = mapped_column(String(20))
     activo: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     intentos_fallidos: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     bloqueado_hasta: Mapped[datetime | None] = mapped_column(FechaHoraUTC)

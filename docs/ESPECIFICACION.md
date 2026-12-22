@@ -35,6 +35,8 @@ Aplicación de escritorio para Windows, de un solo puesto (1 PC), sin nube, para
 | Importar datos del programa anterior | ✖ | ✔ (se puede repetir para actualizar, con copia previa) |
 | Ayuda | ✔ | ✔ |
 
+**Colaborador** (entrenadores y personal de apoyo, 22/12/2026): solo registra asistencias (Recepción y Asistencia) y visitas de invitados, y consulta casilleros y clientes (uno a la vez, sin clave y con la ficha de solo lectura). No ve pagos ni valores, y no puede cobrar, renovar, inscribir, modificar, asignar ni liberar casilleros, ni ver reportes, ni siquiera con la clave de un administrador. Un ingreso rechazado sí se puede autorizar con la clave de un administrador.
+
 Los permisos se validan en la capa de servicios, no solo ocultando botones. La "clave de administrador" es el usuario y la contraseña de un administrador activo: el servicio entrega una autorización que vive en memoria, vence pronto y se gasta con la operación (un cobro; la inscripción y su primer cobro; o el módulo Pagos mientras esté abierto). Queda en la auditoría quién autorizó.
 
 ## 3. Requisitos funcionales por módulo
@@ -126,7 +128,7 @@ Asistencia (3.5), casilleros (3.6), invitados (3.7) y además:
 - RN-04 **Renovación anticipada:** si el cliente aún está vigente, la nueva membresía inicia el día siguiente a la `fecha_fin` actual (configurable). Si ya está vencido, inicia hoy o en la fecha que se elija.
 - RN-05 **Cliente inactivo** no puede ingresar, aunque tenga membresía vigente.
 - RN-06 **Casilleros:** un cliente ↔ un casillero activo, reforzado por índices únicos parciales (ver 5).
-- RN-07 **Nada financiero se borra:** pagos y membresías se anulan con motivo. *Única excepción (aprobada por el dueño):* el administrador puede borrar pagos antiguos hasta una fecha, con clave de seguridad, copia cifrada y Excel previos y registro en la auditoría; nunca la última membresía de un cliente ni la numeración de recibos.
+- RN-07 **Nada financiero se borra:** pagos y membresías se anulan con motivo. *Única excepción (aprobada por el dueño):* el administrador puede borrar pagos antiguos hasta una fecha, con clave de seguridad, copia cifrada y Excel previos y registro en la auditoría; nunca la última membresía de un cliente (su vigencia no cambia aunque se borren sus pagos) ni la numeración de recibos.
 - RN-08 **Asistencias** se eliminan de forma lógica y quedan auditadas.
 - RN-09 **Clientes y usuarios no se eliminan**, solo se inactivan.
 - RN-10 **Invitado:** el documento identifica a la persona; las visitas se cuentan desde `invitado_asistencias` (no se guarda un contador, se calcula). *Única excepción:* `invitados.visitas_anteriores`, un número fijo traído del programa anterior para las visitas sin fecha; nunca se actualiza y se suma al total.
@@ -137,7 +139,7 @@ Asistencia (3.5), casilleros (3.6), invitados (3.7) y además:
 Todas las tablas llevan `id` entero autoincremental. Las marcas de tiempo se guardan en UTC y se muestran en America/Bogota. `PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;`
 
 ```
-usuarios(id, nombre_completo, usuario UNIQUE, hash_clave, rol CHECK IN ('admin','recepcion'),
+usuarios(id, nombre_completo, usuario UNIQUE, hash_clave, rol CHECK IN ('admin','recepcion','colaborador'),
          activo, intentos_fallidos, bloqueado_hasta, ultimo_login, creado_en)
 
 clientes(id, codigo UNIQUE, qr_token UNIQUE, tipo_documento, documento UNIQUE,

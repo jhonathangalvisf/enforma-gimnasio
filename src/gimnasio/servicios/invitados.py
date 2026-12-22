@@ -250,8 +250,10 @@ class ServicioInvitados:
             return self._ficha(sesion, actual, invitado), True
 
     def modificar(self, actual: UsuarioActual, invitado_id: int, datos: DatosInvitado) -> FichaInvitado:
-        """Corrige nombre y teléfono. Cambiar el documento es solo del administrador."""
+        """Corrige nombre y teléfono. Cambiar el documento es solo del administrador.
+        El colaborador registra invitados, pero no corrige los que ya existen."""
         exigir(actual, Permiso.REGISTRAR_INVITADOS)
+        exigir(actual, Permiso.MODIFICAR_CONTACTO_CLIENTE)
         datos = _validar(datos)
         ahora = self._reloj()
         with self._fabrica() as sesion:

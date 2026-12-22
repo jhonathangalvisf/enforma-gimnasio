@@ -1,6 +1,7 @@
 """Renovar pide la clave de un administrador cada vez, antes de abrir la ventana
 (decisión del dueño, 02/12/2026): en Recepción (F2), en la lista de Clientes y en la
-ficha, también si quien trabaja es administrador."""
+ficha, también si quien trabaja es administrador. Excepción (18/12/2026): dentro del
+módulo de Clientes, ya abierto con la clave, no se vuelve a pedir."""
 
 from __future__ import annotations
 
@@ -190,12 +191,38 @@ def test_lista_de_clientes_tiene_renovar_con_clave(qapp, servicios, admin, plan,
     assert not p.renovar() and abiertos == []  # sin cliente seleccionado no hace nada
     assert "seleccione un cliente" in avisos[0] and clave.pedidas == ["modulo_clientes"]
     p.tabla.selectRow(0)
-    clave.aceptar = False
-    assert not p.renovar() and abiertos == []
-    clave.aceptar = True
+    # Dentro del módulo ya abierto con la clave no se vuelve a pedir (pedido del 18/12).
     assert p.renovar()
-    assert clave.pedidas[1:] == [PARA_PAGO, PARA_PAGO] and len(abiertos) == 1
+    assert clave.pedidas == ["modulo_clientes"] and len(abiertos) == 1
     assert abiertos[0]._cliente_id == c.id and abiertos[0].resultado is not None
+
+
+def test_recepcion_en_clientes_renueva_sin_volver_a_pedir_la_clave(
+        qapp, servicios, recepcion, admin, plan, abiertos, monkeypatch):
+    clave = Clave()
+    monkeypatch.setattr(ua, "PEDIR", clave)
+    c = vencido(servicios, admin, plan)
+    otro = vencido(servicios, admin, plan, 2)
+    p = PantallaClientes(servicios, recepcion)
+    assert p.desbloquear() and clave.pedidas == ["modulo_clientes"]
+    p.campo_busqueda.setText(c.codigo)
+    p.actualizar()
+    p.tabla.selectRow(0)
+    assert p.renovar() and abiertos[-1].resultado is not None
+    # La ficha abierta desde Clientes tampoco la pide.
+    f = DialogoFicha(servicios, recepcion, otro.id)
+    f.abrir = lambda _r: None
+    f.autorizacion_clientes = p.autorizacion
+    f.renovar()
+    assert abiertos[-1]._cliente_id == otro.id and abiertos[-1].resultado is not None
+    assert clave.pedidas == ["modulo_clientes"]
+    # Al salir del módulo la autorización se olvida: se vuelve a pedir.
+    p.bloquear()
+    f.renovar()
+    assert clave.pedidas == ["modulo_clientes", PARA_PAGO]
+    # Y la del módulo no sirve para otra cosa que renovar.
+    with pytest.raises(Exception):
+        servicios.autorizaciones.derivar(recepcion, abiertos[0]._autorizacion, PARA_PAGO)
 
 
 def test_ficha_renovar_pide_la_clave(qapp, servicios, admin, plan, abiertos, monkeypatch):

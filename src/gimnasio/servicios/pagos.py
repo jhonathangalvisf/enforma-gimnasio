@@ -22,6 +22,8 @@ Reglas:
 
 from __future__ import annotations
 
+import json
+import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -34,7 +36,8 @@ from gimnasio import config as cfg
 from gimnasio.formato import fecha as formato_fecha
 from gimnasio.formato import pesos as _pesos
 from gimnasio.modelos import (
-    Casillero, CasilleroAsignacion, Cliente, Config, Membresia, Pago, Plan, Usuario, ahora_utc,
+    Auditoria, Casillero, CasilleroAsignacion, Cliente, Config, Membresia, Pago, Plan, Usuario,
+    ahora_utc,
 )
 from gimnasio.servicios import auditoria
 from gimnasio.servicios.auditoria import inicio_dia_utc
@@ -116,7 +119,8 @@ def numero_recibo(prefijo: str, consecutivo: int) -> str:
 
 
 def saldos_por_membresia(sesion: Session, ids: list[int]) -> dict[int, int]:
-    """Total pagado (pagos no anulados) de cada membresía."""
+    """Total pagado de cada membresía: pagos no anulados más los que se borraron por
+    antiguos (`pagado_borrado`)."""
     if not ids:
         return {}
     filas = sesion.execute(
@@ -124,7 +128,13 @@ def saldos_por_membresia(sesion: Session, ids: list[int]) -> dict[int, int]:
         .where(Pago.membresia_id.in_(ids), Pago.anulado.is_(False))
         .group_by(Pago.membresia_id)
     ).all()
-    return {mid: int(total or 0) for mid, total in filas}
+    pagado = {mid: int(total or 0) for mid, total in filas}
+    for mid, borrado in sesion.execute(
+        select(Membresia.id, Membresia.pagado_borrado)
+        .where(Membresia.id.in_(ids), Membresia.pagado_borrado > 0)
+    ):
+        pagado[mid] = pagado.get(mid, 0) + borrado
+    return pagado
 
 
 def saldo_pendiente_cliente(sesion: Session, cliente_id: int) -> int:
@@ -153,6 +163,32 @@ class PagoRegistrado:
     recibo: str  # número con prefijo, p. ej. "R-000123"
     monto: int
     saldo_despues: int | None  # saldo de la membresía después de este pago
+
+
+@dataclass(frozen=True)
+class PagoAnulado:
+    """Qué cambió al anular un pago, para avisarle al administrador."""
+
+    membresia_anulada: bool = False  # la mensualidad quedó sin pagos y se anuló
+    vence_antes: date | None = None  # vigencia que tenía el cliente antes de anular
+    vence_ahora: date | None = None  # vigencia con la que queda (None = sin membresía)
+    casillero_restaurado: bool = False  # el casillero volvió al vencimiento anterior
+    casillero_vence: date | None = None
+
+    @property
+    def mensaje(self) -> str:
+        partes = []
+        if self.membresia_anulada:
+            if self.vence_ahora is None:
+                partes.append("La mensualidad pagada con este recibo también se anuló. "
+                              "El cliente queda sin membresía.")
+            else:
+                partes.append("La mensualidad pagada con este recibo también se anuló. "
+                              f"La vigencia volvió al {formato_fecha(self.vence_ahora)}.")
+        if self.casillero_restaurado:
+            partes.append("El casillero volvió a vencer el "
+                          f"{formato_fecha(self.casillero_vence)}.")
+        return "\n".join(partes)
 
 
 @dataclass(frozen=True)
@@ -655,8 +691,13 @@ class ServicioPagos:
         self.autorizaciones.gastar(autorizacion)
         return registrado
 
-    def anular_pago(self, actual: UsuarioActual, pago_id: int, motivo: str) -> None:
-        """Solo admin. El pago sigue visible con su motivo y deja de sumar en la caja."""
+    def anular_pago(self, actual: UsuarioActual, pago_id: int, motivo: str) -> PagoAnulado:
+        """Solo admin. El pago sigue visible con su motivo y deja de sumar en la caja.
+
+        Si es el pago de una mensualidad y esta queda sin pagos válidos, la mensualidad
+        también se anula: la vigencia del cliente vuelve a la que tenía antes (y no queda
+        un saldo pendiente falso). Si es el pago de una renovación de casillero, el
+        casillero vuelve al vencimiento que tenía antes de esa renovación."""
         exigir(actual, Permiso.ANULAR_PAGOS)
         motivo = _motivo(motivo, "de la anulación")
         ahora = self._reloj()
@@ -669,18 +710,108 @@ class ServicioPagos:
                 raise ErrorValidacion("El pago ya está anulado.")
             self._marcar_anulado(pago, actual, motivo, ahora)
             prefijo = self._configuracion.obtener("recibo_prefijo", sesion)
+            recibo = numero_recibo(prefijo, pago.consecutivo)
             cliente = sesion.get(Cliente, pago.cliente_id)
             auditoria.registrar(
                 sesion, "pago_anulado", "pagos", usuario_id=actual.id, entidad_id=pago.id,
                 momento=ahora,
-                detalle={"recibo": numero_recibo(prefijo, pago.consecutivo),
+                detalle={"recibo": recibo,
                          "cliente": cliente.codigo, "monto": pago.monto, "motivo": motivo},
             )
+            resultado = PagoAnulado()
+            if pago.membresia_id is not None:
+                resultado = self._anular_membresia_sin_pagos(
+                    sesion, actual, cliente, pago.membresia_id, recibo, motivo, ahora)
+            if pago.casillero_asignacion_id is not None:
+                vence = self._restaurar_vencimiento_casillero(
+                    sesion, actual, cliente, pago, recibo, motivo, ahora)
+                if vence is not None:
+                    resultado = PagoAnulado(
+                        membresia_anulada=resultado.membresia_anulada,
+                        vence_antes=resultado.vence_antes, vence_ahora=resultado.vence_ahora,
+                        casillero_restaurado=True, casillero_vence=vence)
             sesion.commit()
+            return resultado
+
+    def _anular_membresia_sin_pagos(
+        self, sesion: Session, actual: UsuarioActual, cliente: Cliente, membresia_id: int,
+        recibo: str, motivo: str, ahora: datetime,
+    ) -> PagoAnulado:
+        """Anula la mensualidad si ya no le queda ningún pago válido."""
+        membresia = sesion.get(Membresia, membresia_id)
+        if membresia is None or membresia.estado != "activa":
+            return PagoAnulado()
+        quedan = sesion.scalar(
+            select(func.count(Pago.id)).where(
+                Pago.membresia_id == membresia.id, Pago.anulado.is_(False))
+        )
+        if quedan or membresia.pagado_borrado:
+            # Tiene otros pagos válidos (o los tuvo y se borraron por antiguos): sigue.
+            return PagoAnulado()
+        vence_antes = self._ultimo_vencimiento(sesion, cliente.id)
+        membresia.estado = "anulada"
+        membresia.motivo_anulacion = f"Pago {recibo} anulado: {motivo}"[:200]
+        membresia.anulada_por = actual.id
+        membresia.anulada_en = ahora
+        sesion.flush()
+        vence_ahora = self._ultimo_vencimiento(sesion, cliente.id)
+        auditoria.registrar(
+            sesion, "membresia_anulada", "membresias", usuario_id=actual.id,
+            entidad_id=membresia.id, momento=ahora,
+            detalle={"cliente": cliente.codigo, "inicio": formato_fecha(membresia.fecha_inicio),
+                     "fin": formato_fecha(membresia.fecha_fin),
+                     "motivo": membresia.motivo_anulacion, "por_pago_anulado": recibo,
+                     "vigencia_vuelve_a": formato_fecha(vence_ahora) if vence_ahora else ""},
+        )
+        return PagoAnulado(membresia_anulada=True, vence_antes=vence_antes,
+                           vence_ahora=vence_ahora)
+
+    @staticmethod
+    def _ultimo_vencimiento(sesion: Session, cliente_id: int) -> date | None:
+        return sesion.scalar(
+            select(func.max(Membresia.fecha_fin)).where(
+                Membresia.cliente_id == cliente_id, Membresia.estado == "activa")
+        )
+
+    def _restaurar_vencimiento_casillero(
+        self, sesion: Session, actual: UsuarioActual, cliente: Cliente, pago: Pago,
+        recibo: str, motivo: str, ahora: datetime,
+    ) -> date | None:
+        """Si el pago fue de una renovación de casillero y el casillero sigue con el
+        vencimiento de esa renovación, vuelve al vencimiento anterior. Devuelve la fecha
+        restaurada o None si no había nada que devolver (p. ej. una asignación nueva)."""
+        asignacion = sesion.get(CasilleroAsignacion, pago.casillero_asignacion_id)
+        if asignacion is None or asignacion.fecha_liberacion is not None:
+            return None
+        renovaciones = sesion.scalars(
+            select(Auditoria).where(
+                Auditoria.accion == "casillero_renovado",
+                Auditoria.fecha_hora == pago.fecha_hora,
+            )
+        )
+        for registro in renovaciones:
+            detalle = json.loads(registro.detalle_json or "{}")
+            if detalle.get("recibo") != recibo or not detalle.get("vence_antes"):
+                continue
+            if detalle.get("vence") != formato_fecha(asignacion.fecha_vencimiento):
+                return None  # el vencimiento ya se cambió después: no se toca
+            anterior = datetime.strptime(detalle["vence_antes"], "%d/%m/%Y").date()
+            casillero = sesion.get(Casillero, asignacion.casillero_id)
+            auditoria.registrar(
+                sesion, "casillero_vencimiento_corregido", "casilleros",
+                usuario_id=actual.id, entidad_id=casillero.id, momento=ahora,
+                detalle={"casillero": casillero.numero, "cliente": cliente.codigo,
+                         "antes": formato_fecha(asignacion.fecha_vencimiento),
+                         "despues": formato_fecha(anterior),
+                         "motivo": f"Pago {recibo} anulado: {motivo}"[:200]},
+            )
+            asignacion.fecha_vencimiento = anterior
+            return anterior
+        return None
 
     def saldo_cliente(self, actual: UsuarioActual, cliente_id: int) -> int:
         """Lo que el cliente debe en sus membresías activas (para el aviso de Recepción)."""
-        exigir(actual, Permiso.VER_CLIENTES)
+        exigir(actual, Permiso.REGISTRAR_PAGOS)
         with self._fabrica() as sesion:
             return saldo_pendiente_cliente(sesion, cliente_id)
 
@@ -780,7 +911,7 @@ class ServicioPagos:
                         Pago.consecutivo <= principal.consecutivo,
                     )
                 )
-                saldo = max(0, precio - int(pagado))
+                saldo = max(0, precio - int(pagado) - membresia.pagado_borrado)
             vigente_hasta = None
             if vigencia_hasta is None:
                 vigente_hasta = sesion.scalar(
@@ -834,12 +965,14 @@ class ServicioPagos:
     def generar_recibo(
         self, actual: UsuarioActual, pago_id: int, destino: Path | str | None = None
     ) -> Path:
-        """Crea el PDF del recibo (por defecto en la carpeta de datos, subcarpeta recibos)."""
+        """Crea el PDF del recibo para verlo en pantalla. Por defecto va a la carpeta
+        temporal de Windows (no se guarda una copia permanente: el pago queda en el
+        historial y el recibo se puede volver a sacar cuando se necesite)."""
         from gimnasio.reportes.recibo import crear_recibo_pdf
 
         datos = self.datos_recibo(actual, pago_id)
         if destino is None:
-            carpeta = (self._carpeta or cfg.carpeta_datos()) / "recibos"
+            carpeta = Path(tempfile.gettempdir()) / cfg.NOMBRE_APP / "recibos"
             carpeta.mkdir(parents=True, exist_ok=True)
             destino = carpeta / f"{datos.recibo}.pdf"
         destino = Path(destino)

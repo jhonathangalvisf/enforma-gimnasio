@@ -31,7 +31,7 @@ Si quien trabaja es administrador, no se le pide nada.
 ## Vender o renovar una membresía
 
 1. Abra la ficha del cliente y vaya a la pestaña **Membresías** y pulse **Renovar membresía (Ctrl+R)**. También puede hacerlo desde la lista de [Clientes](tema:clientes): seleccione al cliente y pulse **Renovar membresía** (o clic derecho → Renovar membresía). Desde Recepción, con el cliente en la tarjeta, presione **Renovar ahora (F2)**.
-2. **Siempre se pide la clave de un administrador antes de abrir la ventana**, también si el programa está abierto con un usuario administrador. Si la clave no es correcta o pulsa Cancelar, no se abre nada. Esa misma clave sirve para el cobro: no se vuelve a pedir al registrar.
+2. **Se pide la clave de un administrador antes de abrir la ventana**, también si el programa está abierto con un usuario administrador (dentro del módulo Clientes, ya abierto con la clave, no se vuelve a pedir). Si la clave no es correcta o pulsa Cancelar, no se abre nada. Esa misma clave sirve para el cobro: no se vuelve a pedir al registrar.
 3. Siempre viene elegido el plan **Mensual**, para todos los clientes (al día, vencidos o inactivos), aunque antes hayan pagado otro plan. Cambie el plan a mano solo si el cliente quiere otro.
 4. Revise la fecha en que **inicia**. Debajo aparece hasta cuándo **vence**: se calcula sola desde la fecha de inicio, pero si hace falta puede cambiarla a mano. Si la cambia, aparece «Cambiada a mano» con la fecha que daba el plan y el botón **Volver a la calculada**. Si después cambia la fecha de inicio o el plan, el vencimiento se vuelve a calcular.
 5. En **Pago completo** el **monto** ya trae el valor total del plan y no se puede cambiar (no se reciben abonos). Elija el **método** (efectivo, tarjeta o transferencia) y la **referencia** (obligatoria con tarjeta o transferencia: el número de aprobación o de la transacción).
@@ -76,9 +76,9 @@ En la pantalla **Pagos**, pulse **Pagar casillero…** y escriba el código, doc
 
 Cada recibo tiene un **número consecutivo** (por ejemplo R-000123) que nunca se repite. Un recibo puede tener dos conceptos cuando la mensualidad y el casillero se pagan juntos; si después se anula uno de los dos, el recibo lo muestra como ANULADO y el total solo cuenta el otro. El recibo mide **21,5 × 9,5 cm**: un tercio de hoja carta, así de cada hoja salen 3 recibos. Trae el logo y los datos del gimnasio (NIT, dirección, teléfono), el cliente, el concepto, las fechas, el método, el valor, el saldo que quedó y quién atendió.
 
-Al registrar cualquier pago (renovación, inscripción, mensualidad con casillero o solo casillero) el recibo se **imprime solo** en la **impresora predeterminada** de Windows. Para que salga en otra impresora, márquela como predeterminada en Windows (Configuración → Impresoras y escáneres). Si no hay impresora o no responde, el programa avisa y abre el PDF para imprimirlo a mano.
+Al registrar cualquier pago (renovación, inscripción, mensualidad con casillero o solo casillero) el recibo se **imprime solo** en la **impresora predeterminada** de Windows. Para que salga en otra impresora, márquela como predeterminada en Windows (Configuración → Impresoras y escáneres). Si no hay impresora de papel (o la predeterminada es una que guarda archivos, como «Microsoft Print to PDF»), el programa solo avisa: el pago queda guardado y el recibo se puede sacar después. Si la impresora no responde, avisa y abre el PDF para imprimirlo a mano.
 
-Para verlo o reimprimirlo, seleccione el pago y pulse **Ver / imprimir recibo** (en la ficha o en la pantalla Pagos). Se abre en el visor de PDF del computador, desde donde se imprime. Los recibos se guardan en la carpeta de datos del programa.
+Para verlo o reimprimirlo, seleccione el pago y pulse **Ver / imprimir recibo** (en la ficha o en la pantalla Pagos). Se abre en el visor de PDF del computador, desde donde se imprime. Los recibos **no se guardan** en el computador: el pago queda en el historial y el recibo se vuelve a sacar cuando se necesite.
 
 El recibo no es una factura electrónica.
 
@@ -89,7 +89,9 @@ Los pagos y las membresías **no se borran**: se anulan con un **motivo** obliga
 - **Anular pago…:** en la ficha (pestaña Pagos) o en la pantalla Pagos. El pago deja de sumar en la caja y en los reportes, y su recibo se reimprime con la marca "ANULADO".
 - **Anular membresía…:** en la pestaña Membresías. Anula también todos sus pagos con el mismo motivo.
 
-Si se anula un pago de casillero, la fecha del casillero no cambia sola: el administrador la ajusta con **Corregir vencimiento** en Casilleros.
+**Si se anula el pago de una renovación** (por ejemplo, se cobró al cliente equivocado), la mensualidad de ese pago también se anula y la **vigencia vuelve a la fecha que tenía antes**. No queda ningún saldo pendiente. Un aviso muestra la fecha con la que queda el cliente.
+
+Si se anula el pago de una **renovación de casillero**, el casillero vuelve a la fecha de vencimiento que tenía antes. Si era el pago de un casillero recién asignado, la fecha no cambia: el administrador la ajusta con **Corregir vencimiento** o libera el casillero en Casilleros.
 
 ## Cierre de caja (pantalla Pagos)
 
@@ -139,7 +141,7 @@ Sirve para dejar en el sistema solo los pagos recientes.
 
 Antes de borrar, el programa hace **siempre** una copia de seguridad cifrada y un **Excel** con todos los pagos que se quitan (carpeta `depuraciones` dentro de los datos del programa). Si la copia no se puede hacer, no se borra nada.
 
-Lo que **nunca** se borra: la última membresía de cada cliente y sus pagos, ni una membresía que tenga pagos después de la fecha elegida. Así, la vigencia y el saldo de los clientes quedan igual. La numeración de los recibos sigue sin repetirse.
+Se borran **todos** los pagos hasta esa fecha, también los de clientes con la mensualidad vigente. El **vencimiento de los clientes no cambia** y no les aparece saldo pendiente. Los pagos borrados ya no salen en el historial del cliente, el cierre de caja ni los reportes. Los **pagos de hoy** no se borran: use **Anular** en la ficha del cliente. La numeración de los recibos sigue sin repetirse.
 
 ### De un cliente
 

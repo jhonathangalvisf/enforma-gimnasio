@@ -120,6 +120,18 @@ def test_sin_impresora_predeterminada(qapp, servicios, recepcion, pago_id, monke
     assert auditorias(fabrica, "recibo_impreso") == []
 
 
+@pytest.mark.parametrize("nombre", ["Microsoft Print to PDF", "Microsoft XPS Document Writer",
+                                    "OneNote (Desktop)", "Fax"])
+def test_impresora_virtual_no_se_usa(qapp, servicios, recepcion, pago_id, monkeypatch, fabrica,
+                                      nombre):
+    """Una impresora que guarda archivos abriría «Guardar resultado de impresión»."""
+    monkeypatch.setattr(recibo_impresion, "impresora_predeterminada", lambda: nombre)
+    with pytest.raises(recibo_impresion.SinImpresoraDeRecibos, match="no imprime en papel"):
+        servicios.pagos.imprimir_recibo(recepcion, pago_id)
+    assert auditorias(fabrica, "recibo_impreso") == []
+    assert not recibo_impresion.es_impresora_virtual("EPSON TM-T20III")
+
+
 # --- desde la interfaz -------------------------------------------------------------------
 
 def test_al_guardar_va_directo_a_la_impresora(qapp, servicios, recepcion, pago_id, monkeypatch):
@@ -127,9 +139,24 @@ def test_al_guardar_va_directo_a_la_impresora(qapp, servicios, recepcion, pago_i
     monkeypatch.setattr(servicios.pagos, "imprimir_recibo",
                         lambda actual, pid, impresora=None: impresos.append(pid) or "Epson")
     monkeypatch.setattr(ui_pagos, "abrir_archivo", abiertos.append)
+    generados = []
+    monkeypatch.setattr(servicios.pagos, "generar_recibo", lambda *a, **k: generados.append(a))
     ruta = ui_pagos.abrir_recibo(None, servicios, recepcion, pago_id, imprimir=True)
     assert impresos == [pago_id] and abiertos == []
-    assert ruta.name == "R-000001.pdf" and ruta.exists()  # el PDF queda guardado igual
+    assert ruta is None and generados == []  # no se guarda ningún PDF en el computador
+
+
+def test_sin_impresora_de_papel_solo_avisa(qapp, servicios, recepcion, pago_id, monkeypatch):
+    """Sin impresora (o con «Microsoft Print to PDF»): ni error ni PDF, solo un aviso."""
+    avisos, errores, abiertos = [], [], []
+    monkeypatch.setattr(recibo_impresion, "impresora_predeterminada",
+                        lambda: "Microsoft Print to PDF")
+    monkeypatch.setattr(ui_pagos, "informar", lambda _p, t, x: avisos.append(x))
+    monkeypatch.setattr(ui_pagos, "mostrar_error", lambda _p, e: errores.append(str(e)))
+    monkeypatch.setattr(ui_pagos, "abrir_archivo", abiertos.append)
+    assert ui_pagos.abrir_recibo(None, servicios, recepcion, pago_id, imprimir=True) is None
+    assert errores == [] and abiertos == []
+    assert "Microsoft Print to PDF" in avisos[0] and "quedó guardado" in avisos[0]
 
 
 def test_si_no_imprime_avisa_y_abre_el_pdf(qapp, servicios, recepcion, pago_id, monkeypatch):

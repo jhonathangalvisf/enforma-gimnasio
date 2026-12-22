@@ -6,14 +6,17 @@ import json
 from datetime import date, timedelta
 
 import pytest
+from alembic import command
 from openpyxl import load_workbook
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from gimnasio.db.engine import crear_fabrica_sesiones
+from gimnasio.db.migraciones import configuracion_alembic
 from gimnasio.modelos import Auditoria, Membresia, Pago
 from gimnasio.servicios.clientes import DatosCliente, Vigencia
 from gimnasio.servicios.errores import ErrorPermiso, ErrorValidacion
 from gimnasio.servicios.pagos import DatosPago, FiltrosPagos, calcular_fecha_fin
+from gimnasio.servicios.reportes import ParametrosReportes
 
 HOY = date(2026, 11, 26)
 CLAVE_COPIAS = "copias-Enforma-2026"
@@ -159,23 +162,23 @@ def listo(servicios, admin, historial):
 
 def test_depurar_borra_hasta_la_fecha_elegida(servicios, admin, listo, fabrica, tmp_path):
     a, b = listo
-    corte = HOY - timedelta(days=45)  # cubre solo el primer mes (hace 90 días)
+    corte = HOY - timedelta(days=45)  # cubre los dos primeros pagos de cada uno
     vista = servicios.depuracion.vista_previa(admin, CLAVE_SEGURIDAD, corte)
-    assert (vista.pagos, vista.membresias, vista.monto_validos) == (2, 2, 200_000)
+    assert (vista.pagos, vista.membresias, vista.monto_validos) == (4, 2, 400_000)
     antes = servicios.clientes.obtener_ficha(admin, a)
 
     r = servicios.depuracion.depurar(admin, CLAVE_SEGURIDAD, corte, "Aligerar historial")
     assert r.excel.exists() and r.excel.parent == tmp_path / "depuraciones"
     assert r.copia_seguridad  # se hizo la copia cifrada antes
     hoja = load_workbook(r.excel).active
-    assert sum(1 for fila in hoja.iter_rows(values_only=True) if fila[1] and str(fila[1]).startswith("R-")) == 2
+    assert sum(1 for fila in hoja.iter_rows(values_only=True) if fila[1] and str(fila[1]).startswith("R-")) == 4
 
     with fabrica() as s:
-        assert s.scalar(select(func.count(Pago.id))) == 4
+        assert s.scalar(select(func.count(Pago.id))) == 2
         assert s.scalar(select(func.count(Membresia.id))) == 4
         detalle = json.loads(s.scalar(select(Auditoria.detalle_json).where(
             Auditoria.accion == "pagos_depurados")))
-    assert detalle["pagos_borrados"] == 2 and detalle["corte"] == "12/10/2026"
+    assert detalle["pagos_borrados"] == 4 and detalle["corte"] == "12/10/2026"
     # La vigencia y el saldo del cliente no cambian.
     despues = servicios.clientes.obtener_ficha(admin, a)
     assert (despues.vigencia, despues.fecha_fin, despues.saldo_pendiente) == (
@@ -185,15 +188,56 @@ def test_depurar_borra_hasta_la_fecha_elegida(servicios, admin, listo, fabrica, 
     assert nuevo_pago.consecutivo == 7
 
 
-def test_nunca_borra_la_ultima_membresia_ni_su_pago(servicios, admin, listo, fabrica):
-    # Un corte de ayer abarca todo, pero la última membresía de cada cliente se queda.
-    vista = servicios.depuracion.vista_previa(admin, CLAVE_SEGURIDAD, HOY - timedelta(days=1))
-    assert vista.pagos == 4 and vista.pagos_conservados == 2
-    servicios.depuracion.depurar(admin, CLAVE_SEGURIDAD, HOY - timedelta(days=1), "Limpieza")
+def test_borra_los_pagos_vigentes_y_conserva_la_vigencia(
+        servicios, admin, listo, fabrica, reloj):
+    # Un corte de ayer borra todos los pagos, pero cada cliente conserva su vencimiento.
+    antes = {cid: servicios.clientes.obtener_ficha(admin, cid) for cid in listo}
+    ayer = HOY - timedelta(days=1)
+    vista = servicios.depuracion.vista_previa(admin, CLAVE_SEGURIDAD, ayer)
+    assert (vista.pagos, vista.membresias, vista.membresias_conservadas) == (6, 4, 2)
+    servicios.depuracion.depurar(admin, CLAVE_SEGURIDAD, ayer, "Limpieza")
     for cid in listo:
         ficha = servicios.clientes.obtener_ficha(admin, cid)
-        assert ficha.vigencia != Vigencia.SIN_MEMBRESIA and len(ficha.membresias) == 1
-        assert ficha.saldo_pendiente == 0 and len(ficha.pagos) == 1
+        assert ficha.pagos == [] and len(ficha.membresias) == 1
+        assert (ficha.vigencia, ficha.fecha_fin) == (antes[cid].vigencia, antes[cid].fecha_fin)
+        assert ficha.saldo_pendiente == 0 and ficha.membresias[0].saldo == 0
+    # Tampoco salen como morosos.
+    morosos = servicios.reportes.generar(admin, "clientes_morosos", ParametrosReportes())
+    assert morosos.filas == []
+    # Repetirlo no encuentra nada más.
+    assert servicios.depuracion.vista_previa(admin, CLAVE_SEGURIDAD, ayer).pagos == 0
+
+
+def test_borrar_un_abono_antiguo_no_cambia_el_saldo(servicios, admin, listo, fabrica):
+    # Membresía con un pago viejo y saldo real: después de borrar sigue debiendo lo mismo.
+    a, _ = listo
+    with fabrica() as s:
+        ultima = s.scalar(select(Membresia).where(Membresia.cliente_id == a)
+                          .order_by(Membresia.fecha_fin.desc()))
+        ultima.precio_pactado = 150_000
+        ultima_id = ultima.id
+        s.commit()
+    servicios.depuracion.depurar(admin, CLAVE_SEGURIDAD, HOY - timedelta(days=1), "Limpieza")
+    ficha = servicios.clientes.obtener_ficha(admin, a)
+    assert ficha.saldo_pendiente == 50_000
+    pago = servicios.pagos.registrar_pago(admin, a, DatosPago(50_000), membresia_id=ultima_id)
+    assert servicios.clientes.obtener_ficha(admin, a).saldo_pendiente == 0
+    # Anular ese pago no quita la vigencia: la membresía tenía otro pago válido.
+    assert not servicios.pagos.anular_pago(admin, pago.id, "Error").membresia_anulada
+    assert servicios.clientes.obtener_ficha(admin, a).fecha_fin == ficha.fecha_fin
+
+
+def test_migracion_0013_con_pagos_existentes(historial, motor, url_bd):
+    # Actualiza una base en uso (con pagos que apuntan a membresías) sin perder nada.
+    motor.dispose()
+    cfg = configuracion_alembic(url_bd)
+    command.downgrade(cfg, "0012")
+    command.upgrade(cfg, "head")
+    with motor.connect() as c:
+        assert c.execute(text(
+            "SELECT count(*), sum(pagado_borrado) FROM membresias")).one() == (6, 0)
+        assert c.execute(text("SELECT count(*) FROM pagos")).scalar_one() == 6
+        assert c.execute(text("PRAGMA foreign_key_check")).all() == []
 
 
 def test_depurar_exige_admin_clave_y_fecha_pasada(servicios, admin, recepcion, listo):

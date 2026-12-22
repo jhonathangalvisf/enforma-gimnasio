@@ -33,7 +33,7 @@ TEMAS: tuple[DefinicionTema, ...] = (
     DefinicionTema("recepcion", "Recepción", Permiso.REGISTRAR_ASISTENCIA),
     DefinicionTema("clientes", "Clientes", Permiso.VER_CLIENTES),
     DefinicionTema("asistencia", "Asistencia", Permiso.REGISTRAR_ASISTENCIA),
-    DefinicionTema("casilleros", "Casilleros", Permiso.ASIGNAR_CASILLERO),
+    DefinicionTema("casilleros", "Casilleros", Permiso.VER_CASILLEROS),
     DefinicionTema("invitados", "Invitados", Permiso.REGISTRAR_INVITADOS),
     DefinicionTema("pagos", "Pagos, membresías y caja", Permiso.REGISTRAR_PAGOS),
     DefinicionTema("reportes", "Reportes", Permiso.REPORTES_BASICOS),

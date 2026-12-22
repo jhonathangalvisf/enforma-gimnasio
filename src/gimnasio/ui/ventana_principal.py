@@ -18,8 +18,12 @@ from gimnasio.servicios.permisos import Permiso, UsuarioActual
 from gimnasio.servicios.sesion import ControlInactividad
 from gimnasio.servicios.errores import ErrorNegocio
 from gimnasio.ui.cliente_ficha import DialogoFicha
-from gimnasio.ui.clientes import DialogoElegirCliente, PantallaClientes
-from gimnasio.ui.comunes import PilaPantallas, ajustar_a_pantalla, boton, etiqueta, mostrar_error
+from gimnasio.ui.clientes import (
+    DialogoElegirCliente, PantallaClientes, PantallaConsultaClientes,
+)
+from gimnasio.ui.comunes import (
+    PilaPantallas, actualizar_fechas_de_hoy, ajustar_a_pantalla, boton, etiqueta, mostrar_error,
+)
 from gimnasio.ui.configuracion import PantallaConfiguracion
 from gimnasio.ui.dialogos import DialogoCambiarClave
 from gimnasio.ui.asistencia import PantallaAsistencia
@@ -33,6 +37,7 @@ from gimnasio.ui.reportes import PantallaReportes
 
 INTERVALO_REVISION_MS = 15_000
 INTERVALO_AVISO_BACKUP_MS = 10 * 60_000
+INTERVALO_REVISION_DIA_MS = 60_000
 
 
 @dataclass(frozen=True)
@@ -51,7 +56,7 @@ MODULOS: tuple[Modulo, ...] = (
            "Registro, consulta y modificación de clientes con búsqueda instantánea."),
     Modulo("asistencia", "Asistencia", Permiso.REGISTRAR_ASISTENCIA,
            "Registro por código, historial y reportes de un cliente."),
-    Modulo("casilleros", "Casilleros", Permiso.ASIGNAR_CASILLERO,
+    Modulo("casilleros", "Casilleros", Permiso.VER_CASILLEROS,
            "Asignación, renovación, liberación e historial de casilleros."),
     Modulo("invitados", "Invitados", Permiso.REGISTRAR_INVITADOS,
            "Registro de invitados y conteo de visitas."),
@@ -196,6 +201,13 @@ class VentanaPrincipal(QMainWindow):
         self._temporizador_aviso.setInterval(INTERVALO_AVISO_BACKUP_MS)
         self._temporizador_aviso.timeout.connect(self.actualizar_aviso_backup)
         self._temporizador_aviso.start()
+        # El programa puede quedar abierto de un día para otro: a la medianoche (o al
+        # despertar el computador) las fechas de «hoy» pasan al nuevo día.
+        self._hoy = servicios.clientes.hoy()
+        self._temporizador_dia = QTimer(self)
+        self._temporizador_dia.setInterval(INTERVALO_REVISION_DIA_MS)
+        self._temporizador_dia.timeout.connect(self.revisar_cambio_de_dia)
+        self._temporizador_dia.start()
 
     # --- construcción -------------------------------------------------------
     def _crear_barra_superior(self, nombre: str) -> QWidget:
@@ -260,6 +272,11 @@ class VentanaPrincipal(QMainWindow):
     def _crear_pantalla(self, modulo: Modulo) -> QWidget:
         if modulo.clave == "configuracion":
             return PantallaConfiguracion(self._servicios, self.actual)
+        if modulo.clave == "clientes" and not self.actual.puede(Permiso.REGISTRAR_CLIENTES):
+            # Colaborador: consulta de un cliente a la vez, sin la lista completa ni la clave.
+            consulta = PantallaConsultaClientes(self._servicios, self.actual)
+            consulta.abrir_ficha.connect(self.abrir_ficha)
+            return consulta
         if modulo.clave == "clientes":
             self.pantalla_clientes = PantallaClientes(self._servicios, self.actual)
             self.pantalla_clientes.abrir_ficha.connect(self.abrir_ficha)
@@ -308,7 +325,29 @@ class VentanaPrincipal(QMainWindow):
         item = self.navegacion.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
+    def changeEvent(self, evento: QEvent) -> None:  # noqa: N802 (nombre de Qt)
+        # Al volver a la ventana (también al abrir Enforma otra vez estando ya abierto,
+        # que solo trae al frente esta ventana) se revisa si ya es otro día.
+        if evento.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self.revisar_cambio_de_dia()
+        super().changeEvent(evento)
+
+    def revisar_cambio_de_dia(self) -> bool:
+        """Si cambió el día desde la última revisión, pone la fecha nueva en los campos
+        que mostraban «hoy» y refresca la lista de Recepción."""
+        if not hasattr(self, "_hoy"):
+            return False  # todavía se está armando la ventana
+        hoy = self._servicios.clientes.hoy()
+        if hoy == self._hoy:
+            return False
+        anterior, self._hoy = self._hoy, hoy
+        actualizar_fechas_de_hoy(self.pantallas, anterior, hoy)
+        if self.pantalla_recepcion:
+            self.pantalla_recepcion.actualizar_lista()
+        return True
+
     def _al_cambiar_modulo(self, _fila: int) -> None:
+        self.revisar_cambio_de_dia()
         if self.modulo_actual() == "recepcion" and self.pantalla_recepcion:
             self.pantalla_recepcion.enfocar()
         elif self._pantalla_completa:
@@ -363,7 +402,10 @@ class VentanaPrincipal(QMainWindow):
     def clave_para_buscar(self) -> bool:
         """La búsqueda de la barra superior muestra datos de clientes desde cualquier
         pantalla: pide la clave de un administrador cada vez, como el módulo Clientes
-        (salvo si ya se está dentro de Clientes con la clave puesta)."""
+        (salvo si ya se está dentro de Clientes con la clave puesta). El colaborador
+        consulta clientes sin clave: su ficha es de solo lectura y sin pagos."""
+        if not self.actual.puede(Permiso.REGISTRAR_CLIENTES):
+            return True
         from gimnasio.servicios.autorizaciones import PARA_MODULO_CLIENTES
         from gimnasio.ui.autorizacion import pedir_clave_siempre
 
@@ -382,6 +424,9 @@ class VentanaPrincipal(QMainWindow):
         except ErrorNegocio as e:
             mostrar_error(self, e)
             return
+        if (self.modulo_actual() == "clientes" and self.pantalla_clientes is not None
+                and self.pantalla_clientes.desbloqueado):
+            dialogo.autorizacion_clientes = self.pantalla_clientes.autorizacion
         self.ficha_abierta = dialogo
         dialogo.exec()
         self.ficha_abierta = None

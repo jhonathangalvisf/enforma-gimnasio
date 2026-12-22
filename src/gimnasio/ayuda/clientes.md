@@ -10,6 +10,10 @@ El buscador de la barra superior (**Ctrl+K**) también pide la clave, porque mue
 
 En **Recepción** no cambia nada: al pasar el código se ve el cliente y su ficha con **F4** sin clave nueva.
 
+## Si usted es Colaborador
+
+Verá una pantalla más sencilla, **Consultar cliente**, que no pide clave: escriba el código, el nombre o la cédula, presione **Enter** y pulse **Ver ficha**. También puede usar **Ctrl+K**. La ficha es solo para consultar: no muestra pagos ni valores y no permite cambios. Consultar no registra ningún ingreso. El resto de esta página es para Recepción y el administrador.
+
 ## Cuántos clientes están al día
 
 Arriba de la lista hay una barra con los totales: **Al día** (vigentes y por vencer, es decir, con plan que no ha vencido), **Por vencer**, **Vencidos**, **Sin membresía**, **Inactivos** y el **Total**. Pulse cualquiera de ellos para ver solo esos clientes en la lista. Los totales se actualizan al registrar, modificar o renovar.
@@ -58,6 +62,8 @@ Al guardar se abre de una vez el cobro de la **mensualidad**. Si marcó el casil
 
 El formulario muestra el **código que sigue** en el consecutivo (por ejemplo 001001). Ese es el código que el cliente da en [Recepción](tema:recepcion) para entrar. Entrégueselo o anótelo en un lugar donde el cliente lo tenga a mano.
 
+**Primero los códigos que faltan:** antes de seguir con el consecutivo, el programa sugiere los códigos que ningún cliente tiene entre el 1 y el **9833**, del menor al mayor. Cuando ya no falte ninguno, sigue el consecutivo normal. Ese límite se cambia en [Configuración](tema:configuracion) → Parámetros → Clientes → «Usar primero los códigos ausentes hasta el» (0 = no buscarlos).
+
 **Código a mano (solo administrador):** el administrador puede borrar el código sugerido y escribir otro, por ejemplo 5000 para un cliente antiguo que ya tenía ese número. El consecutivo **no salta**: el siguiente cliente nuevo seguirá con 001001, y cuando el consecutivo llegue a un código ya usado lo salta solo. El consecutivo también se puede ajustar en [Configuración](tema:configuracion) → Parámetros → Clientes.
 
 **Un cliente, un código.** El documento no puede repetirse. Si inscribe a alguien cuya cédula ya está registrada, el sistema le recuerda su nombre y su **código antiguo** y abre su ficha. Si estaba inactivo, se puede **reactivar** ahí mismo, sin clave, y conserva su código. En Recepción, al pasar su código sale **CLIENTE INACTIVO** con el botón **Activar cliente (F5)**: activa sin pedir clave y lleva a cobrar la mensualidad, que sí pide la clave de un administrador. Recepción también puede activar desde la ficha o con clic derecho en la lista; **inactivar** es solo del administrador.
@@ -66,7 +72,7 @@ Tipos de documento: CC y TI (solo números, de 5 a 11 dígitos), CE, Pasaporte y
 
 ## Renovar desde la lista
 
-Seleccione al cliente en la lista y pulse el botón grande **Renovar membresía** (o **Ctrl+R**, o clic derecho → **Renovar membresía…**). Siempre se pide la **clave de un administrador** antes de abrir la ventana de renovación, aunque ya haya entrado al módulo con clave. Luego se llena igual que en [Pagos y membresías](tema:pagos). Para clientes inactivos no se puede: primero hay que activarlos.
+Seleccione al cliente en la lista y pulse el botón grande **Renovar membresía** (o **Ctrl+R**, o clic derecho → **Renovar membresía…**). Como ya entró al módulo con la clave de un administrador, **no se vuelve a pedir** (tampoco en la ficha abierta desde Clientes). En Recepción sí se pide cada vez. Luego se llena igual que en [Pagos y membresías](tema:pagos). Para clientes inactivos no se puede: primero hay que activarlos.
 
 ## La ficha del cliente
 
@@ -122,5 +128,5 @@ Los clientes **nunca se borran**: así se conserva su historial de pagos y asist
 | **Ctrl+N** | Nuevo cliente. |
 | **Ctrl+F** | Ir al buscador. |
 | **Ctrl+K** | Búsqueda rápida desde cualquier pantalla. |
-| **Ctrl+R** | En la lista o en la ficha: renovar la membresía del cliente (pide la clave de un administrador). |
+| **Ctrl+R** | En la lista o en la ficha: renovar la membresía del cliente (dentro de Clientes no vuelve a pedir la clave). |
 | **F1** | Esta ayuda. |

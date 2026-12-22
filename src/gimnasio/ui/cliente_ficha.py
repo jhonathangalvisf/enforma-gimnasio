@@ -22,7 +22,7 @@ from gimnasio.servicios.errores import ErrorNegocio, ErrorValidacion
 from gimnasio.servicios.pagos import CONCEPTOS, METODOS, numero_recibo
 from gimnasio.servicios.permisos import Permiso, UsuarioActual, puede_reactivar
 from gimnasio.ui.clientes import COLOR_VIGENCIA, texto_vigencia
-from gimnasio.ui.comunes import boton, celda, etiqueta, mostrar_error, tabla
+from gimnasio.ui.comunes import boton, celda, etiqueta, informar, mostrar_error, tabla
 from gimnasio.ui.dialogos import _DialogoBase
 
 RESULTADOS = {
@@ -156,6 +156,9 @@ class DialogoFicha(QDialog):
         self._contenido: QWidget | None = None
         # La pestaña Pagos se ve solo tras la clave de un administrador (una vez por ficha).
         self.pagos_desbloqueados = False
+        # Autorización del módulo de Clientes cuando la ficha se abre desde ahí (ya con la
+        # clave): renovar no la vuelve a pedir. Desde Recepción queda en None.
+        self.autorizacion_clientes = None
         self.cargar()
 
     def cargar(self) -> None:
@@ -248,7 +251,8 @@ class DialogoFicha(QDialog):
               for i, e in enumerate(f.emergencias, start=1)],
         ]), "Contactos")
         self.pestanas.addTab(self._pestana_membresias(f), f"Membresías ({len(f.membresias)})")
-        self.pestanas.addTab(self._pestana_pagos(f), f"Pagos ({len(f.pagos)})")
+        if self._actual.puede(Permiso.REGISTRAR_PAGOS):
+            self.pestanas.addTab(self._pestana_pagos(f), f"Pagos ({len(f.pagos)})")
         self.pestanas.addTab(_tabla_con(
             ["Fecha y hora", "Resultado", "Casillero", "Registró"],
             [[celda(fecha_hora_local(a.fecha_hora), orden=a.fecha_hora),
@@ -264,6 +268,7 @@ class DialogoFicha(QDialog):
         puede = self._actual.puede(Permiso.GESTIONAR_ALERTAS)
         for b in (self.boton_alerta, self.boton_resolver):
             b.setEnabled(puede)
+            b.setVisible(puede)
             barra.addWidget(b)
         barra.addStretch()
         self.boton_alerta.clicked.connect(self.nueva_alerta)
@@ -298,6 +303,7 @@ class DialogoFicha(QDialog):
             self._actual.puede(Permiso.LIBERAR_CASILLERO) and info is not None)
         for b in (self.boton_asignar_casillero, self.boton_renovar_casillero,
                   self.boton_cambiar_casillero, self.boton_liberar_casillero):
+            b.setVisible(puede_asignar)
             barra.addWidget(b)
         barra.addStretch()
         self.boton_asignar_casillero.clicked.connect(self.asignar_casillero)
@@ -321,7 +327,22 @@ class DialogoFicha(QDialog):
         pestana.layout().insertWidget(1, self.etiqueta_casillero)
         return pestana
 
+    def _pestana_membresias_consulta(self, f: FichaCliente) -> QWidget:
+        """Para quien solo consulta (colaborador): planes y fechas, sin valores ni botones."""
+        pestana = _tabla_con(
+            ["Plan", "Inicio", "Fin", "Estado"],
+            [[m.plan, celda(fecha(m.fecha_inicio), orden=m.fecha_inicio),
+              celda(fecha(m.fecha_fin), orden=m.fecha_fin),
+              "Anulada" if m.estado == "anulada" else "Activa"] for m in f.membresias],
+            "No tiene membresías registradas.", datos=[m.id for m in f.membresias],
+        )
+        self.tabla_membresias = getattr(pestana, "tabla", None)
+        return pestana
+
     def _pestana_membresias(self, f: FichaCliente) -> QWidget:
+        self.boton_renovar = None
+        if not self._actual.puede(Permiso.REGISTRAR_PAGOS):
+            return self._pestana_membresias_consulta(f)
         barra = QHBoxLayout()
         self.boton_renovar = boton("Renovar membresía (Ctrl+R)", principal=True)
         # Sin abonos: solo se ofrece pagar (completo) un saldo que quedó de antes.
@@ -446,6 +467,8 @@ class DialogoFicha(QDialog):
         self.boton_foto = boton("Cambiar foto…")
         fila.addWidget(self.boton_modificar)
         fila.addWidget(self.boton_foto)
+        for b in (self.boton_modificar, self.boton_foto):
+            b.setVisible(self._actual.puede(Permiso.MODIFICAR_CONTACTO_CLIENTE))
         self.boton_vigencia = None
         if self._actual.puede(Permiso.MODIFICAR_CLIENTE_COMPLETO):
             self.boton_vigencia = boton("Cambiar vigencia…")
@@ -509,13 +532,14 @@ class DialogoFicha(QDialog):
         self.pestanas.setCurrentIndex(indice)
 
     def renovar(self) -> None:
-        if not self.boton_renovar.isEnabled():
+        if self.boton_renovar is None or not self.boton_renovar.isEnabled():
             return
         from gimnasio.ui.pagos import renovar_con_clave
 
-        # Siempre con la clave de un administrador, pedida antes de abrir la ventana.
+        # Con la clave de un administrador, salvo si se abrió desde Clientes ya con la clave.
         if renovar_con_clave(self, self._servicios, self._actual, self._cliente_id,
-                             self.ficha.nombre_completo, abrir=self.abrir):
+                             self.ficha.nombre_completo, abrir=self.abrir,
+                             autorizacion_clientes=self.autorizacion_clientes):
             self._recargar_en(PESTANA_MEMBRESIAS)
 
     def registrar_abono(self) -> None:
@@ -560,15 +584,17 @@ class DialogoFicha(QDialog):
             return
         motivo = self.pedir_motivo(self, "Anular pago",
                                    f"Motivo para anular el pago de {pesos(pago.monto)} "
-                                   "(queda en la auditoría):")
+                                   "(queda en la auditoría).\nSi es el pago de una renovación, "
+                                   "la vigencia vuelve a la fecha anterior:")
         if motivo is None:
             return
         try:
-            self._servicios.pagos.anular_pago(self._actual, pago.id, motivo)
+            anulado = self._servicios.pagos.anular_pago(self._actual, pago.id, motivo)
         except ErrorNegocio as e:
             mostrar_error(self, e)
             return
         self._recargar_en(PESTANA_PAGOS)
+        informar(self, "Pago anulado", anulado.mensaje)
 
     def anular_membresia(self) -> None:
         m = self.membresia_seleccionada()

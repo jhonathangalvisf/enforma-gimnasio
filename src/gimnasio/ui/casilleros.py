@@ -773,6 +773,7 @@ class _Exportador:
         self.boton_imprimir = boton("Imprimir")
         for b in (self.boton_excel, self.boton_pdf, self.boton_imprimir):
             b.setEnabled(actual.puede(Permiso.REPORTES_BASICOS))
+            b.setVisible(actual.puede(Permiso.REPORTES_BASICOS))
             fila.addWidget(b)
         self.boton_excel.clicked.connect(lambda: self.exportar("xlsx"))
         self.boton_pdf.clicked.connect(lambda: self.exportar("pdf"))
@@ -914,6 +915,12 @@ class PestanaCasilleros(QWidget, _Exportador):
 
         self.tabla = tabla(self.COLUMNAS)
         capa.addWidget(self.tabla, 1)
+        self.solo_consulta = not actual.puede(Permiso.ASIGNAR_CASILLERO)
+        if self.solo_consulta:  # colaborador: ve los casilleros, no los maneja
+            for b in (self.boton_por_codigo, self.boton_cambiar_codigo, self.boton_asignar,
+                      self.boton_renovar, self.boton_cambiar, self.boton_liberar):
+                b.hide()
+            self.tabla.setColumnHidden(self.COLUMNAS.index("Teléfono"), True)
         pie = self._iniciar_exportador(servicios, actual)
         self.estado_lista = etiqueta("", "textoSuave")
         pie.addStretch()
@@ -1043,7 +1050,9 @@ class PestanaCasilleros(QWidget, _Exportador):
         f = self.seleccionado()
         if f is None:
             return
-        if f.ocupado:
+        if self.solo_consulta:
+            self.ver_ficha()
+        elif f.ocupado:
             self.renovar()
         elif f.estado != "mantenimiento":
             self.asignar()
@@ -1297,18 +1306,23 @@ class PantallaCasilleros(QWidget):
             "Cada casillero tiene su propio vencimiento («pagado hasta»), aparte de la "
             "membresía. Los de hombres son solo para hombres, los de mujeres para mujeres y "
             "los mixtos para todos. Liberar no borra nada: queda en el historial. Doble clic "
-            "asigna un casillero libre o renueva uno ocupado.", "textoSuave"))
+            "asigna un casillero libre o renueva uno ocupado."
+            if actual.puede(Permiso.ASIGNAR_CASILLERO) else
+            "Consulte qué casilleros están libres u ocupados y hasta cuándo están pagados. "
+            "Para asignar, renovar o liberar, avise a Recepción.", "textoSuave"))
         self.pestanas = QTabWidget()
         self.casilleros = PestanaCasilleros(servicios, actual)
-        self.movimientos = PestanaMovimientos(servicios, actual)
+        self.movimientos = (PestanaMovimientos(servicios, actual)
+                            if actual.puede(Permiso.ASIGNAR_CASILLERO) else None)
         self.pestanas.addTab(self.casilleros, "Casilleros")
-        self.pestanas.addTab(self.movimientos, "Asignados y liberados por día")
+        if self.movimientos is not None:
+            self.pestanas.addTab(self.movimientos, "Asignados y liberados por día")
         capa.addWidget(self.pestanas, 1)
         self.casilleros.abrir_ficha.connect(self.abrir_ficha.emit)
         self.pestanas.currentChanged.connect(lambda _: self.actualizar())
 
     def actualizar(self) -> None:
-        if self.pestanas.currentWidget() is self.movimientos:
+        if self.movimientos and self.pestanas.currentWidget() is self.movimientos:
             self.movimientos.actualizar()
         else:
             self.casilleros.actualizar()

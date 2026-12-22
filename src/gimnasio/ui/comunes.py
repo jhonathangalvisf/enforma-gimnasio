@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from datetime import date
+
+from PySide6.QtCore import QDate, QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QFrame, QHeaderView, QLabel, QMessageBox, QPushButton,
+    QAbstractItemView, QDateEdit, QDialog, QFrame, QHeaderView, QLabel, QMessageBox, QPushButton,
     QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QWidget,
 )
 
@@ -36,6 +38,35 @@ def mostrar_error(padre: QWidget | None, error: Exception) -> None:
     else:
         texto = "Ocurrió un error inesperado. Intente de nuevo; si continúa, avise al administrador."
     QMessageBox.warning(padre, "No se pudo completar", texto)
+
+
+def actualizar_fechas_de_hoy(raiz: QWidget, anterior: date, hoy: date) -> int:
+    """Cuando cambia el día con el programa abierto (queda abierto de un día para otro),
+    los campos de fecha que mostraban «hoy» pasan al nuevo día. Los que el usuario cambió
+    a otra fecha se dejan como están. Devuelve cuántos campos cambiaron."""
+    viejo = QDate(anterior.year, anterior.month, anterior.day)
+    nuevo = QDate(hoy.year, hoy.month, hoy.day)
+    dias = viejo.daysTo(nuevo)
+    cambiados = 0
+    for campo in raiz.findChildren(QDateEdit):
+        # Topes puestos en «hoy» o «ayer» (p. ej. no se permiten fechas futuras).
+        if campo.maximumDate() in (viejo, viejo.addDays(-1)):
+            campo.setMaximumDate(campo.maximumDate().addDays(dias))
+        if campo.date() == viejo:
+            campo.setDate(nuevo)
+            cambiados += 1
+    return cambiados
+
+
+def informar(padre: QWidget | None, titulo: str, texto: str) -> QMessageBox | None:
+    """Aviso informativo que no detiene el programa (se cierra con Aceptar)."""
+    if not texto:
+        return None
+    caja = QMessageBox(QMessageBox.Icon.Information, titulo, texto,
+                       QMessageBox.StandardButton.Ok, padre)
+    caja.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    caja.open()
+    return caja
 
 
 def confirmar(padre: QWidget | None, titulo: str, texto: str) -> bool:

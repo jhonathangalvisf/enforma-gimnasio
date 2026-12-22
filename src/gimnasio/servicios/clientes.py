@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import secrets
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
@@ -62,6 +62,10 @@ EXTENSIONES_FOTO = {".png", ".jpg", ".jpeg"}
 TAMANO_MAXIMO_FOTO = 5 * 1024 * 1024
 CODIGO_MAXIMO = 999_999
 CLAVE_CONSECUTIVO = "codigo_siguiente"  # parámetro de configuración
+# Pedido del dueño (18/12/2026): primero se reutilizan los códigos que faltan (ningún
+# cliente los tiene) desde el 1 hasta este número; después sigue el consecutivo normal.
+CLAVE_AUSENTES_HASTA = "codigos_ausentes_hasta"
+AUSENTES_HASTA_PREDETERMINADO = 9833
 
 
 def normalizar_codigo(codigo: str) -> str:
@@ -516,7 +520,8 @@ class ServicioClientes:
                 # (sin valor guardado se seguiría después del código más alto).
                 if sesion.get(Config, CLAVE_CONSECUTIVO) is None:
                     sesion.merge(Config(clave=CLAVE_CONSECUTIVO, valor=str(int(sugerido))))
-            else:
+            elif self._codigo_ausente(sesion) is None:
+                # Un código ausente (hueco) no mueve el consecutivo; uno normal sí.
                 sesion.merge(Config(clave=CLAVE_CONSECUTIVO, valor=str(int(elegido) + 1)))
             cliente = Cliente(
                 codigo=elegido,
@@ -908,6 +913,13 @@ class ServicioClientes:
                 ruta = self._carpeta_fotos() / cliente.foto_ruta
                 foto = ruta if ruta.exists() else None
             nacimiento = cliente.fecha_nacimiento
+            if not actual.puede(Permiso.REGISTRAR_PAGOS):
+                # El colaborador consulta al cliente, pero no recibe nada de dinero.
+                pagos = []
+                membresias = [
+                    replace(m, precio_pactado=0, pagado=0, motivo_descuento=None,
+                            motivo_anulacion=None) for m in membresias
+                ]
             return FichaCliente(
                 id=cliente.id, codigo=cliente.codigo, qr_token=cliente.qr_token,
                 tipo_documento=cliente.tipo_documento, documento=cliente.documento,
@@ -1128,11 +1140,39 @@ class ServicioClientes:
         return condiciones
 
     @staticmethod
-    def _codigo_sugerido(sesion: Session) -> str:
-        """El consecutivo guardado en la configuración, saltando los códigos ya usados.
+    def _codigo_ausente(sesion: Session) -> str | None:
+        """El menor código entre 1 y «codigos_ausentes_hasta» que ningún cliente tiene,
+        o None si no falta ninguno (o el parámetro es 0)."""
+        guardado = sesion.get(Config, CLAVE_AUSENTES_HASTA)
+        try:
+            hasta = int(guardado.valor) if guardado and guardado.valor else (
+                AUSENTES_HASTA_PREDETERMINADO if guardado is None else 0)
+        except ValueError:
+            hasta = AUSENTES_HASTA_PREDETERMINADO
+        hasta = min(hasta, CODIGO_MAXIMO)
+        if hasta <= 0:
+            return None
+        esperado = 1
+        for usado in sesion.scalars(
+            select(Cliente.codigo).where(Cliente.codigo <= f"{hasta:06d}")
+            .order_by(Cliente.codigo)
+        ):
+            numero = int(usado)
+            if numero > esperado:
+                break
+            esperado = max(esperado, numero + 1)
+        return f"{esperado:06d}" if esperado <= hasta else None
+
+    @classmethod
+    def _codigo_sugerido(cls, sesion: Session) -> str:
+        """Primero el menor código ausente hasta «codigos_ausentes_hasta»; si no falta
+        ninguno, el consecutivo guardado en la configuración, saltando los ya usados.
 
         Sin consecutivo guardado (0) se continúa después del código más alto.
         """
+        ausente = cls._codigo_ausente(sesion)
+        if ausente is not None:
+            return ausente
         guardado = sesion.get(Config, CLAVE_CONSECUTIVO)
         try:
             siguiente = int(guardado.valor) if guardado and guardado.valor else 0
