@@ -1,5 +1,28 @@
 # Progreso
 
+## Borrar pagos antiguos conservando la vigencia ✅ (22/12/2026, versión 1.1.17)
+
+### Qué reportó el dueño
+- En Pagos → Borrar pagos → Hasta una fecha no salían los pagos de prueba del 18 y 21 de diciembre; con la fecha de este año avisaba que borraría pagos, pero seguían en el historial del cliente.
+
+### Causas
+- La fecha propuesta era la de hace un año (22/12/2025).
+- Se conservaban la última membresía de cada cliente **y sus pagos**, así que los pagos recientes nunca se borraban.
+
+### Qué se hizo
+- Ahora se borran **todos** los pagos hasta la fecha elegida. Se conservan la última membresía de cada cliente y las que terminan después del corte: el vencimiento no cambia.
+- Columna nueva `membresias.pagado_borrado` (migración 0013): valor de los pagos válidos que se borraron. Cuenta como pagado en la ficha, el recibo y el reporte de morosos, para no mostrar un saldo pendiente falso.
+- La fecha propuesta es ayer y se pone al día cada vez que se entra al apartado. Los textos y la confirmación dicen que el vencimiento no cambia y que esos pagos salen del historial, la caja y los reportes.
+- Ayuda de Pagos y RN-07 actualizadas. Pruebas nuevas en `test_consulta_depuracion_pagos.py` y `test_ui_pagos_consulta.py`.
+
+### Decisiones
+- Elegida por el dueño (22/12/2026): borrar los pagos y conservar la vigencia. Reemplaza la regla de no borrar los pagos de la última membresía.
+- Los pagos de hoy siguen sin borrarse aquí: se anulan. «De un cliente» no cambia: ahí se borra también la mensualidad.
+- La migración usa ALTER TABLE directo: el modo por lotes de Alembic falla si ya hay pagos (foreign_keys=ON).
+
+### Pendientes
+- Prueba del dueño con el instalador 1.1.17.
+
 ## Anular el pago de una renovación devuelve la vigencia anterior ✅ (18/12/2026, versiones 1.1.15 y 1.1.16)
 
 ### Qué reportó el dueño

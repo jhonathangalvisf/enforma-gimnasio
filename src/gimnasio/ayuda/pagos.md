@@ -141,7 +141,7 @@ Sirve para dejar en el sistema solo los pagos recientes.
 
 Antes de borrar, el programa hace **siempre** una copia de seguridad cifrada y un **Excel** con todos los pagos que se quitan (carpeta `depuraciones` dentro de los datos del programa). Si la copia no se puede hacer, no se borra nada.
 
-Lo que **nunca** se borra: la última membresía de cada cliente y sus pagos, ni una membresía que tenga pagos después de la fecha elegida. Así, la vigencia y el saldo de los clientes quedan igual. La numeración de los recibos sigue sin repetirse.
+Se borran **todos** los pagos hasta esa fecha, también los de clientes con la mensualidad vigente. El **vencimiento de los clientes no cambia** y no les aparece saldo pendiente. Los pagos borrados ya no salen en el historial del cliente, el cierre de caja ni los reportes. Los **pagos de hoy** no se borran: use **Anular** en la ficha del cliente. La numeración de los recibos sigue sin repetirse.
 
 ### De un cliente
 

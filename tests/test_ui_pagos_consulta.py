@@ -12,7 +12,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
 from PySide6.QtCore import QDate  # noqa: E402
 
-from gimnasio.ui.pagos import PantallaPagos  # noqa: E402
+from gimnasio.ui.pagos import PantallaPagos, leer_fecha  # noqa: E402
 from gimnasio.ui.pagos_consulta import PestanaConsultaPagos, PestanaDepuracion  # noqa: E402
 from tests.test_consulta_depuracion_pagos import (  # noqa: E402,F401
     CLAVE_COPIAS, CLAVE_SEGURIDAD, HOY, fabrica, historial, mensual,
@@ -99,15 +99,16 @@ def test_depuracion_con_clave(qapp, servicios, admin, historial, fabrica):
     d.campo_clave.setText(CLAVE_SEGURIDAD)
     d.entrar()
     assert d.abierto
+    assert leer_fecha(d.campo_corte) == HOY - timedelta(days=1)  # propone ayer
 
     poner_fecha(d.campo_corte, HOY - timedelta(days=45))
     d.ver_vista()
-    assert "Se borrarían 2 pagos" in d.vista.text() and d.boton_borrar.isEnabled()
+    assert "Se borrarían 4 pagos" in d.vista.text() and d.boton_borrar.isEnabled()
     assert d.borrar() is None and "motivo" in d.error.text()
     d.campo_motivo.setText("Aligerar historial")
     r = d.borrar()
-    assert r and r.vista.pagos == 2 and confirmaciones
-    assert "se borraron 2 pagos" in d.resultado.text()
+    assert r and r.vista.pagos == 4 and confirmaciones
+    assert "se borraron 4 pagos" in d.resultado.text()
     # Al cerrar el apartado se vuelve a pedir la clave.
     d.bloquear()
     assert not d.abierto and d.paginas.currentIndex() == 1

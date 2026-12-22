@@ -119,7 +119,8 @@ def numero_recibo(prefijo: str, consecutivo: int) -> str:
 
 
 def saldos_por_membresia(sesion: Session, ids: list[int]) -> dict[int, int]:
-    """Total pagado (pagos no anulados) de cada membresía."""
+    """Total pagado de cada membresía: pagos no anulados más los que se borraron por
+    antiguos (`pagado_borrado`)."""
     if not ids:
         return {}
     filas = sesion.execute(
@@ -127,7 +128,13 @@ def saldos_por_membresia(sesion: Session, ids: list[int]) -> dict[int, int]:
         .where(Pago.membresia_id.in_(ids), Pago.anulado.is_(False))
         .group_by(Pago.membresia_id)
     ).all()
-    return {mid: int(total or 0) for mid, total in filas}
+    pagado = {mid: int(total or 0) for mid, total in filas}
+    for mid, borrado in sesion.execute(
+        select(Membresia.id, Membresia.pagado_borrado)
+        .where(Membresia.id.in_(ids), Membresia.pagado_borrado > 0)
+    ):
+        pagado[mid] = pagado.get(mid, 0) + borrado
+    return pagado
 
 
 def saldo_pendiente_cliente(sesion: Session, cliente_id: int) -> int:
@@ -738,8 +745,9 @@ class ServicioPagos:
             select(func.count(Pago.id)).where(
                 Pago.membresia_id == membresia.id, Pago.anulado.is_(False))
         )
-        if quedan:
-            return PagoAnulado()  # saldo antiguo con otros abonos: la membresía sigue
+        if quedan or membresia.pagado_borrado:
+            # Tiene otros pagos válidos (o los tuvo y se borraron por antiguos): sigue.
+            return PagoAnulado()
         vence_antes = self._ultimo_vencimiento(sesion, cliente.id)
         membresia.estado = "anulada"
         membresia.motivo_anulacion = f"Pago {recibo} anulado: {motivo}"[:200]
@@ -903,7 +911,7 @@ class ServicioPagos:
                         Pago.consecutivo <= principal.consecutivo,
                     )
                 )
-                saldo = max(0, precio - int(pagado))
+                saldo = max(0, precio - int(pagado) - membresia.pagado_borrado)
             vigente_hasta = None
             if vigencia_hasta is None:
                 vigente_hasta = sesion.scalar(
